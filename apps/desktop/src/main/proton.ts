@@ -205,9 +205,15 @@ export function parseVulkanSummary(text: string): { major: number; minor: number
  * Sem a ferramenta, a resposta é permissiva: não há razão para achar que falta
  * o 1.3 só porque não sabemos medir.
  */
-export function detectVulkanVersion(): { major: number; minor: number } | null {
+export function detectVulkanVersion(
+  extra?: Readonly<Record<string, string>>,
+): { major: number; minor: number } | null {
   try {
-    const saida = execFileSync('vulkaninfo', ['--summary'], { encoding: 'utf8', timeout: 15_000 });
+    const saida = execFileSync('vulkaninfo', ['--summary'], {
+      encoding: 'utf8',
+      timeout: 15_000,
+      ...(extra === undefined ? {} : { env: { ...process.env, ...extra } }),
+    });
     return parseVulkanSummary(saida);
   } catch {
     return null;
@@ -221,6 +227,33 @@ export function hasVulkan13(): boolean {
     return true;
   }
   return versao.major > 1 || (versao.major === 1 && versao.minor >= 3);
+}
+
+/**
+ * As variáveis que põem o jogo a correr na GPU discreta, quando ela vale a pena.
+ *
+ * Num portátil Optimus (Intel + NVIDIA), a NVIDIA só responde a quem pede:
+ * `__NV_PRIME_RENDER_OFFLOAD=1` manda o processo para a placa discreta, sem
+ * reboot e sem tocar na sessão gráfica. Vale a pena quando a discreta
+ * dá um Vulkan **melhor** do que a integrada — e é isso que esta função mede,
+ * correndo o `vulkaninfo` com o offload ligado.
+ */
+export function discreteGpuOffload(): boolean {
+  const integrada = detectVulkanVersion();
+  const comOffload = detectVulkanVersion({
+    __NV_PRIME_RENDER_OFFLOAD: '1',
+    __GLX_VENDOR_LIBRARY_NAME: 'nvidia',
+  });
+  if (comOffload === null) {
+    return false;
+  }
+  if (integrada === null) {
+    return true;
+  }
+  const melhor =
+    comOffload.major > integrada.major ||
+    (comOffload.major === integrada.major && comOffload.minor > integrada.minor);
+  return melhor;
 }
 
 /**
@@ -280,6 +313,12 @@ export function protonGameEnv(): NodeJS.ProcessEnv {
   // desempenho que a máquina não tem.
   if (!hasVulkan13()) {
     env['PROTON_USE_WINED3D'] = '1';
+  }
+  // GPU discreta melhor que a integrada: o jogo corre nela (offload por
+  // sessão, sem reboot e sem tocar no ecrã do utilizador).
+  if (discreteGpuOffload()) {
+    env['__NV_PRIME_RENDER_OFFLOAD'] = '1';
+    env['__GLX_VENDOR_LIBRARY_NAME'] = 'nvidia';
   }
   return env;
 }

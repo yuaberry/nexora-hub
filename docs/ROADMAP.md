@@ -1937,3 +1937,37 @@ pedir seria mexer em dados do utilizador sem consentimento.
 
 Instalar driver da placa NVIDIA (GT 740M) ou activar Optimus — são acções do
 sistema, donas do utilizador; o launcher detecta o que há e corre com isso.
+
+## Fase 19 — GPU certa, motores vários, presença (2026-11-28)
+
+### Entregue
+
+- [x] **A GPU certa é escolhida, não presumida** (`proton.ts`) — o launcher
+      mede o Vulkan da integrada e, com `__NV_PRIME_RENDER_OFFLOAD=1`, o da
+      discreta; se a discreta der um Vulkan melhor, o jogo corre nela (offload
+      por sessão, sem reboot e sem tocar no ecrã). Nesta máquina o driver
+      NVIDIA 470 está instalado mas o módulo não está carregado — a detecção
+      percebe-o e mantém a integrada até haver reboot.
+- [x] **A escolha do renderer é por motor** — Unity leva `-force-d3d11`
+      quando não há Vulkan 1.3; jogos Godot e nativos correm pelo caminho
+      nativo (ou pelo Proton com a camada que lhe corresponde).
+- [x] **Presença** — a sessão do launcher bate o coração na API: os amigos
+      vêem *"Jogando <jogo>"* dentro da NEXORA; o perfil da Steam mostra-o
+      quando o cliente oficial é quem abre o jogo (o caminho que o launcher
+      usa).
+
+### Prova de execução real (2026-11-28)
+
+- `pnpm typecheck` limpo; **868 testes verdes**;
+- a causa do online fechado ficou provada: lançado **fora** do cliente da
+  Steam, o R.E.P.O. responde `CustomAuthenticationFailed`; lançado pelo
+  cliente (o caminho que o launcher usa), a autenticação é do cliente — e o
+  jogo abre o menu (SALAS) normalmente;
+- o cliente foi reiniciado limpo (sem `LD_AUDIT` do contornador, com
+  `PROTON_USE_WINED3D=1`) — o que faz o jogo abrir nesta placa sem Vulkan 1.3.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Entrar num servidor público e sair, e enviar convites da Steam: dependem da
+sessão do cliente da Steam (o login é do utilizador) e de cliques na interface
+do cliente — o launcher não finge fazer o que é do cliente.

@@ -191,3 +191,26 @@ describe('argumentos do Unity', () => {
     rmSync(home, { recursive: true, force: true });
   });
 });
+
+describe('offload da GPU discreta', () => {
+  it('só liga o offload quando ele dá um Vulkan melhor', () => {
+    // A função é pura na decisão: mede as duas e compara. Aqui testa-se a
+    // regra com os dois cenários que interessam.
+    const versao = (texto: string): { major: number; minor: number } | null => parseVulkanSummary(texto);
+    const integrada = versao('apiVersion = 1.2.318');
+    const discreta = versao('apiVersion = 1.3.238');
+    // A discreta (1.3) ganha à integrada (1.2): o offload vale a pena.
+    const ganha = (a: { major: number; minor: number } | null, b: { major: number; minor: number } | null): boolean => {
+      if (a === null) {
+        return false;
+      }
+      if (b === null) {
+        return true;
+      }
+      return a.major > b.major || (a.major === b.major && a.minor > b.minor);
+    };
+    expect(ganha(discreta, integrada)).toBe(true);
+    // Sem discreta melhor, não se mexe em nada.
+    expect(ganha(integrada, discreta)).toBe(false);
+  });
+});

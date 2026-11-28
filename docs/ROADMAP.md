@@ -1855,3 +1855,48 @@ o prefixo actualizar) são acções dona do cliente da Steam; e o teste do
 R.E.P.O. continua a faltar — a conta em sessão (**Yua**) não tem o jogo na
 biblioteca (a página do jogo no cliente mostra apenas INSTALAR para os jogos
 que tem).
+
+## Fase 17 — A camada certa: cada jogo com o seu Proton (2026-11-28)
+
+### Entregue
+
+- [x] **`proton.ts`** (novo, no desktop) — descobre as ferramentas de
+      compatibilidade instaladas (as do utilizador em `compatibilitytools.d` e
+      as oficiais da loja), lê qual delas criou o prefixo do jogo e escolhe-a
+      — com o casamento por versão, porque o oficial escreve `11.0-100` no
+      prefixo e chama-se `Proton 11.0` na pasta.
+- [x] **Prefixo do launcher, nunca o da loja** — o jogo corre em
+      `compatdata/<appid>-nexora-<ferramenta>`, criado se faltar. O prefixo da
+      loja fica exactamente como está: **nada é apagado nem reescrito**.
+- [x] **Ambiente completo** (`protonGameEnv`) — `DISPLAY`, `XAUTHORITY` e
+      `XDG_RUNTIME_DIR` garantidos; as variáveis que injudem bibliotecas noutros
+      processos (`LD_PRELOAD`, `LD_AUDIT`, `LD_LIBRARY_PATH`) e as das
+      ferramentas de terceiros (`SLS*`) não passam.
+- [x] **A pasta do prefixo é criada antes do spawn** — o Proton não a cria e
+      morre com `FileNotFoundError` no `pfx.lock` (a mesma lição do prefixo
+      Wine, aprendida duas vezes).
+- [x] **O executável é lido como a base o guarda** — caminho absoluto quando
+      absoluto, relativo à pasta de instalação quando relativo; nunca
+      adivinhado.
+
+### Prova de execução real (2026-11-28)
+
+- `pnpm typecheck` limpo; **858 testes verdes** (mais 9 do módulo do Proton);
+- **Silver Pines** (AppID 2333000) pelo hub: a janela
+  `Silver Pines - Unity 6000.3.15f1` abriu, o processo correu no prefixo
+  `2333000-nexora-proton-11-0` e o original (`2333000`) ficou intacto;
+- **TBH: Task Bar Hero** (3678970) pelo hub: a janela
+  `TaskBarHero - Unity 6000.0.72f1` abriu no prefixo
+  `3678970-nexora-ge-proton11-6` (a ferramenta que o criou), original intacto;
+- as sessões medidas pelo hub: **628 s** e **428 s** de jogo real,
+  `crashed: false`, `origin: official` — a medição é do processo real;
+- o caminho que falhava antes, agora com a razão escrita: prefixo da loja
+  danificado (morria com *No displays available* em qualquer ferramenta),
+  pasta do prefixo por criar, e `XDG_RUNTIME_DIR` em falta.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Mexer no prefixo da loja (apagar, actualizar ou migrar) — a decisão é dona do
+cliente da Steam; o launcher só corre o jogo ao lado. Os saves do jogo dentro
+do prefixo da loja não são copiados para o prefixo do launcher: copiá-los sem
+pedir seria mexer em dados do utilizador sem consentimento.

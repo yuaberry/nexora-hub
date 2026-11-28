@@ -7,7 +7,7 @@
 **Linux · Windows** · Desktop nativo (Electron) + API + Web
 
 [![Versão](https://img.shields.io/badge/versão-0.5.0-7c5cff)](https://github.com/yuaberry/nexora-hub/releases)
-[![Testes](https://img.shields.io/badge/testes-849%20verdes-2ea44f)](#qualidade)
+[![Testes](https://img.shields.io/badge/testes-858%20verdes-2ea44f)](#qualidade)
 [![TypeScript](https://img.shields.io/badge/TypeScript-estrito%20sem%20any-3178c6)](https://www.typescriptlang.org/)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-0078d6)](#instalação)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-todos%20os%20direitos%20reservados-8b8b8b)](#licença)
@@ -98,6 +98,16 @@ código de saída, tempo gravado).
   teu, e volta à automática quando quiseres
 
 ### ▶️ Arranque correcto dos jogos
+- **A camada que o jogo conhece** — o launcher descobre qual é o Proton que
+  criou o prefixo do jogo e corre-o com essa ferramenta: um jogo cujo prefixo
+  nasceu no GE-Proton já não morre com o Proton oficial (e vice-versa)
+- **O teu prefixo nunca é tocado** — o launcher corre num prefixo **seu**, ao
+  lado do da loja: nada é apagado, nada é reescrito, e o jogo que não abria
+  passa a abrir
+- **O ambiente completo** — `DISPLAY`, `XAUTHORITY` e `XDG_RUNTIME_DIR`
+  garantidos (sem o último, o jogo morre com *No displays available*)
+- **A sessão medida pelo processo real** — o tempo jogado é o do jogo a correr,
+  não um número estimado
 - **Jogos da Steam abrem pelo cliente oficial** — o launcher pede ao cliente
   (com ambiente limpo, sem injectores de terceiros) e **mede a sessão**
   observando o processo real: o Proton, a sobreposição e a licença são do
@@ -347,7 +357,7 @@ Contribuição: convenções, honestidade e escopo em
 
 | | |
 | --- | --- |
-| **Testes** | **849 verdes** (integração PostgreSQL real incluída) |
+| **Testes** | **858 verdes** (integração PostgreSQL real incluída) |
 | **Typecheck** | estrito, sem `any`, limpo em todos os projectos |
 | **Bugs** | corrigidos com teste — cada lote fecha com prova de execução real (último: capas da loja que não carregavam no Electron, logo cortado em moldura retrato, import perdido que silenciava o cache) |
 | **Build** | Linux + Windows empacotados a cada versão |

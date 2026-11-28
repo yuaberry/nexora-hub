@@ -9,7 +9,8 @@
 
 import { existsSync, readdirSync, type Dirent } from 'node:fs';
 import { accessSync, constants } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { app, globalShortcut, ipcMain } from 'electron';
 import { LocalGameRunner, resolveLaunchPlan, type LaunchContext } from '@nexora/runner';
@@ -22,6 +23,7 @@ import { findGameMode } from './optimizer.js';
 import { installDesktopShortcut } from './shortcuts.js';
 import { openExternal } from './window.js';
 import { findSteamClient, runningClientInjection, steamClientEnv, steamRunUrl } from './steam-client.js';
+import { chooseProton, ensureProtonPrefix, gameExecutablePath, protonGameEnv } from './proton.js';
 import type {
   AppInfoView,
   DesktopGameView,
@@ -69,6 +71,41 @@ async function apiCall(
   } catch {
     return { ok: false, message: 'A API está inacessível.' };
   }
+}
+
+/**
+ * Fecha o arranque de uma sessão aberta fora do launcher (cliente oficial ou
+ * Proton): mede a sessão, põe o jogo em curso no overlay e no widget, e grava
+ * o tempo quando o processo real sai. A sessão observada não é fechada pelo
+ * `stop` — o processo não é do launcher.
+ */
+function terminarSessaoOficial(
+  observada: Extract<Awaited<ReturnType<LocalGameRunner['observe']>>, { ok: true }>,
+  game: { readonly title: string; readonly externalKey: string },
+  launchToken: unknown,
+  runner: LocalGameRunner,
+  library: LocalLibrary,
+): LaunchResultView & { ok: true } {
+  const sessionEnd = runner.wait(observada.session.sessionId);
+  const emCurso = { title: game.title, startedAt: observada.session.startedAt };
+  setCurrentGame(emCurso);
+  setWidgetSession(emCurso);
+  if (typeof launchToken === 'string' && launchToken !== '') {
+    startSessionPresence(launchToken, game.externalKey, sessionEnd ?? Promise.resolve(null));
+  }
+  void (sessionEnd ?? Promise.resolve(null)).then((summary) => {
+    setCurrentGame(null);
+    setWidgetSession(null);
+    if (summary !== null && !summary.crashed) {
+      library.addPlayedSeconds(game.externalKey, summary.durationSeconds, summary.endedAt ?? new Date().toISOString());
+    }
+  });
+  return { ok: true, sessionId: observada.session.sessionId, gameId: observada.session.gameId, startedAt: observada.session.startedAt, via: 'steam' };
+}
+
+/** A raiz da instalação do cliente (para o Proton saber onde está a loja). */
+function steamClientRoot(): string {
+  return dirname(dirname(findSteamClient() ?? join(homedir(), '.local', 'share', 'Steam', 'steam.sh')));
 }
 
 /** Limites de validação dos argumentos do renderer. */
@@ -303,6 +340,47 @@ export function registerIpc(dependencies: IpcDependencies): void {
     // era o que fazia os jogos "não acontecer nada" (D3D12 sem DXVK, e a API
     // da Steam por inicializar). O launcher pede ao cliente e **mede** a
     // sessão observando o processo real.
+    // Caminho do jogo com a camada que lhe corresponde (Proton): a prova real
+    // mostrou que um jogo cujo prefixo foi criado por um Proton específico
+    // **crasha** com outro — e que sem `XDG_RUNTIME_DIR` o jogo morre com
+    // "no displays available". O prefixo do jogo nunca é tocado: se a
+    // ferramenta que o criou não existir, corre num prefixo novo, ao lado.
+    if (game.steamAppId !== null) {
+      const escolha = chooseProton(game.steamAppId);
+      if (escolha.ok) {
+        const executavel = gameExecutablePath(game.installPath, game.executablePath);
+        if (executavel !== null) {
+          const observada = await runner.observe({
+            gameId: game.externalKey,
+            // O processo real aparece com o caminho do executável do jogo.
+            processMatch: basename(executavel),
+          });
+          if (!observada.ok) {
+            return { ok: false, reasonKey: observada.reasonKey };
+          }
+          // A pasta do prefixo tem de existir antes do spawn: o Proton não a
+          // cria (morre com `FileNotFoundError` no `pfx.lock`).
+          ensureProtonPrefix(escolha.prefix);
+          spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
+            detached: true,
+            stdio: 'ignore',
+            cwd: game.installPath,
+            env: {
+              ...protonGameEnv(),
+              // O prefixo escolhido (o do jogo quando a ferramenta que o criou
+              // é a que corre; um novo, ao lado, quando não é).
+              STEAM_COMPAT_DATA_PATH: escolha.prefix,
+              STEAM_COMPAT_CLIENT_INSTALL_PATH: steamClientRoot(),
+              // O AppID: a loja e a sobreposição sabem a que jogo pertence.
+              SteamAppId: game.steamAppId,
+              STEAM_COMPAT_APP_ID: game.steamAppId,
+            },
+          }).unref();
+          return terminarSessaoOficial(observada, game, launchToken, runner, library);
+        }
+      }
+    }
+
     const clienteOficial = game.steamAppId !== null ? findSteamClient() : null;
     if (game.steamAppId !== null && clienteOficial !== null) {
       // Um cliente alterado por outra ferramenta arranca mas não abre jogos:
@@ -331,23 +409,7 @@ export function registerIpc(dependencies: IpcDependencies): void {
         env: steamClientEnv(clienteOficial),
       }).unref();
 
-      // A sessão observada não é fechada pelo `stop`: o que é do cliente da
-      // Steam é do cliente. O tempo medido é o do processo real.
-      const sessionEnd = runner.wait(observada.session.sessionId);
-      const emCurso = { title: game.title, startedAt: observada.session.startedAt };
-      setCurrentGame(emCurso);
-      setWidgetSession(emCurso);
-      if (typeof launchToken === 'string' && launchToken !== '') {
-        startSessionPresence(launchToken, game.externalKey, sessionEnd ?? Promise.resolve(null));
-      }
-      void (sessionEnd ?? Promise.resolve(null)).then((summary) => {
-        setCurrentGame(null);
-        setWidgetSession(null);
-        if (summary !== null && !summary.crashed) {
-          library.addPlayedSeconds(game.externalKey, summary.durationSeconds, summary.endedAt ?? new Date().toISOString());
-        }
-      });
-      return { ok: true, sessionId: observada.session.sessionId, gameId: observada.session.gameId, startedAt: observada.session.startedAt, via: 'steam' };
+      return terminarSessaoOficial(observada, game, launchToken, runner, library);
     }
 
     // O plano de arranque decide a camada (nativo ou Wine/Proton) — e sem

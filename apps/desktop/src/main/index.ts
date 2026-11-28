@@ -8,6 +8,7 @@
  */
 
 import { app, dialog, protocol } from 'electron';
+import { basename } from 'node:path';
 import { LocalLibrary } from './db.js';
 import { LocalGameRunner } from '@nexora/runner';
 import { packageRoot, resolveConfig, hasRendererBuild } from './config.js';
@@ -27,6 +28,8 @@ import { registerModsInstallIpc } from './mods-install.js';
 import { registerRecommendIpc } from './recommend-ipc.js';
 import { registerOverlayIpc } from './overlay-ipc.js';
 import { registerWidgetIpc } from './widget-ipc.js';
+import { setWidgetSession } from './widget.js';
+import { setCurrentGame } from './overlay.js';
 import { registerDiagnosticsIpc } from './diagnostics-ipc.js';
 import { registerRemotePlayIpc } from './remote-play-ipc.js';
 import { registerScreensIpc } from './screens-ipc.js';
@@ -37,6 +40,7 @@ import { registerSaveCloudIpc } from './save-cloud-ipc.js';
 import { coverCacheDir } from './cover-cache.js';
 import { registerFamilyIpc } from './family-ipc.js';
 import { registerPluginsIpc } from './plugins-ipc.js';
+import { SessionWatcher, type WatchTarget } from './session-watch.js';
 import { ensureBuiltinPlugin, openPluginsStore, type PluginsStore } from './plugins-state.js';
 import type { AppInfoView } from '../shared/preload-api.js';
 
@@ -83,6 +87,9 @@ let runner: LocalGameRunner | null = null;
 /** O registo dos plugins (criado no arranque; depois é do utilizador). */
 let plugins: PluginsStore | null = null;
 
+/** O observador de sessões: mede o jogo seja quem arrancar. */
+let observador: SessionWatcher | null = null;
+
 /** Informações do executável — a versão é a do package, nunca inventada. */
 function appInfo(): AppInfoView {
   return {
@@ -117,6 +124,30 @@ function bootstrap(): void {
 
   library = new LocalLibrary(config.databasePath);
   runner = new LocalGameRunner();
+
+  // Observador de sessões: o tempo jogado é real mesmo quando o jogo é
+  // aberto pelo cliente da loja (ou por um atalho) — que é o caminho normal
+  // nesta máquina. O observador só mede; não lança nada.
+  const biblioteca = library;
+  observador = new SessionWatcher(
+    () =>
+      (biblioteca?.list() ?? []).map((game) => ({
+        gameId: game.externalKey,
+        title: game.title,
+        processMatch: game.executablePath === null ? '' : basename(game.executablePath),
+      })) satisfies readonly WatchTarget[],
+    {
+      onStart: (target) => {
+        const emCurso = { title: target.title, startedAt: new Date().toISOString() };
+        setCurrentGame(emCurso);
+        setWidgetSession(emCurso);
+      },
+      onEnd: (target, seconds) => {
+        biblioteca?.addPlayedSeconds(target.gameId, seconds, new Date().toISOString());
+      },
+    },
+  );
+  observador.start();
 
   // Plugins: o registo dos plugin ativos, no disco do utilizador. O plugin
   // de origem é instalado no primeiro arranque — e daí em diante o utilizador

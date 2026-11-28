@@ -7,7 +7,7 @@
  * código de tradução, nunca um texto solto.
  */
 
-import { existsSync, readdirSync, type Dirent } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, type Dirent } from 'node:fs';
 import { accessSync, constants } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
@@ -23,7 +23,7 @@ import { findGameMode } from './optimizer.js';
 import { installDesktopShortcut } from './shortcuts.js';
 import { openExternal } from './window.js';
 import { findSteamClient, runningClientInjection, steamClientEnv, steamRunUrl } from './steam-client.js';
-import { chooseProton, ensureProtonPrefix, gameExecutablePath, protonGameEnv } from './proton.js';
+import { chooseProton, gameExecutablePath, markPrefixReady, prepareProtonPrefix, protonGameEnv, unityLaunchArgs } from './proton.js';
 import type {
   AppInfoView,
   DesktopGameView,
@@ -106,6 +106,33 @@ function terminarSessaoOficial(
 /** A raiz da instalação do cliente (para o Proton saber onde está a loja). */
 function steamClientRoot(): string {
   return dirname(dirname(findSteamClient() ?? join(homedir(), '.local', 'share', 'Steam', 'steam.sh')));
+}
+
+/**
+ * `true` quando um processo com o nome dado aparece na tabela dentro do prazo.
+ *
+ * A leitura é de `/proc/<pid>/cmdline` (Linux, do próprio utilizador) — a
+ * mesma forma que o runner usa para medir a sessão.
+ */
+async function esperarProcesso(nome: string, esperaMs: number): Promise<boolean> {
+  const fim = Date.now() + esperaMs;
+  while (Date.now() < fim) {
+    try {
+      for (const entry of readdirSync('/proc')) {
+        if (!/^\d+$/.test(entry)) {
+          continue;
+        }
+        const cmdline = readFileSync(`/proc/${entry}/cmdline`, 'utf8');
+        if (cmdline.includes(nome)) {
+          return true;
+        }
+      }
+    } catch {
+      // tabela ilegível: tenta outra vez
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return false;
 }
 
 /** Limites de validação dos argumentos do renderer. */
@@ -358,10 +385,10 @@ export function registerIpc(dependencies: IpcDependencies): void {
           if (!observada.ok) {
             return { ok: false, reasonKey: observada.reasonKey };
           }
-          // A pasta do prefixo tem de existir antes do spawn: o Proton não a
-          // cria (morre com `FileNotFoundError` no `pfx.lock`).
-          ensureProtonPrefix(escolha.prefix);
-          spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
+          // Um prefixo que ficou a meio da construção é reconstruído: o jogo
+          // morreria com *No displays available* e um `Error while copying`.
+          prepareProtonPrefix(escolha.prefix);
+          spawn(join(escolha.tool.dir, 'proton'), ['run', executavel, ...unityLaunchArgs(game.installPath)], {
             detached: true,
             stdio: 'ignore',
             cwd: game.installPath,
@@ -376,6 +403,13 @@ export function registerIpc(dependencies: IpcDependencies): void {
               STEAM_COMPAT_APP_ID: game.steamAppId,
             },
           }).unref();
+          // Quando o jogo aparece, o prefixo fica confirmado para a próxima
+          // vez (um prefixo interrompido nunca volta a ser usado).
+          void esperarProcesso(basename(executavel), 4_000).then((apareceu) => {
+            if (apareceu) {
+              markPrefixReady(escolha.prefix);
+            }
+          });
           return terminarSessaoOficial(observada, game, launchToken, runner, library);
         }
       }

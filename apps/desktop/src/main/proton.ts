@@ -19,7 +19,8 @@
  *    porque faltava o `XDG_RUNTIME_DIR` — nada disso é segredo, é ambiente.
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 
@@ -175,6 +176,74 @@ function slug(nome: string): string {
 }
 
 /**
+ * A versão máxima do Vulkan a partir do texto do `vulkaninfo --summary`.
+ *
+ * Função pura: o texto entra, o `{major, minor}` sai (ou `null` quando não há
+ * nenhum dispositivo). O DXVK do Proton moderno exige **Vulkan 1.3** — e é a
+ * prova real desta fase que o ensinou: uma Intel HD 4400 (Vulkan 1.2) faz o
+ * jogo morrer em `d3d11: failed to create factory`, com o DXVK a escrever
+ * *No adapters found… A Vulkan 1.3 capable setup is required*.
+ */
+export function parseVulkanSummary(text: string): { major: number; minor: number } | null {
+  let melhor: { major: number; minor: number } | null = null;
+  for (const linha of text.split('\n')) {
+    const m = /apiVersion\s*=\s*(\d+)\.(\d+)/.exec(linha);
+    if (m === null) {
+      continue;
+    }
+    const versao = { major: Number(m[1]), minor: Number(m[2]) };
+    if (melhor === null || versao.major > melhor.major || (versao.major === melhor.major && versao.minor > melhor.minor)) {
+      melhor = versao;
+    }
+  }
+  return melhor;
+}
+
+/**
+ * A versão máxima do Vulkan do sistema (`null` quando não há `vulkaninfo`).
+ *
+ * Sem a ferramenta, a resposta é permissiva: não há razão para achar que falta
+ * o 1.3 só porque não sabemos medir.
+ */
+export function detectVulkanVersion(): { major: number; minor: number } | null {
+  try {
+    const saida = execFileSync('vulkaninfo', ['--summary'], { encoding: 'utf8', timeout: 15_000 });
+    return parseVulkanSummary(saida);
+  } catch {
+    return null;
+  }
+}
+
+/** `true` quando há um dispositivo com Vulkan 1.3 ou superior. */
+export function hasVulkan13(): boolean {
+  const versao = detectVulkanVersion();
+  if (versao === null) {
+    return true;
+  }
+  return versao.major > 1 || (versao.major === 1 && versao.minor >= 3);
+}
+
+/**
+ * Os argumentos de arranque de um jogo Unity sem Vulkan 1.3.
+ *
+ * A prova real desta fase: um jogo Unity feito para D3D12 morria em
+ * *could not create a DXGI factory* — e, com o renderizador do Wine, em
+ * *d3d11: failed to create factory* também. O argumento `-force-d3d11` é o
+ * do próprio Unity: o jogo passa a usar D3D11, que o renderizador do Wine
+ * consegue servir. Sem Vulkan 1.3, este argumento é o que separa um jogo que
+ * abre de um jogo que crasha.
+ */
+export function unityLaunchArgs(installPath: string): readonly string[] {
+  // Sem o DLL do Unity, o jogo não é Unity: não há argumento a acrescentar.
+  if (!existsSync(join(installPath, 'UnityPlayer.dll'))) {
+    return [];
+  }
+  // Sem Vulkan 1.3, o D3D12 morre: o Unity passa a D3D11, que o renderizador
+  // do Wine serve. Com Vulkan 1.3, o jogo corre como foi feito — sem tocar.
+  return hasVulkan13() ? [] : ['-force-d3d11'];
+}
+
+/**
  * O ambiente completo do jogo.
  *
  * A prova real apanhou dois ambientes incompletos: sem `XDG_RUNTIME_DIR` o SDL
@@ -204,6 +273,13 @@ export function protonGameEnv(): NodeJS.ProcessEnv {
   }
   if (env['XAUTHORITY'] === undefined || env['XAUTHORITY'] === '') {
     env['XAUTHORITY'] = join(homedir(), '.Xauthority');
+  }
+  // Sem Vulkan 1.3 (a Intel HD 4400 tem 1.2), o DXVK morre. O caminho honesto
+  // é o do próprio Proton: `wined3d` — o renderizador do Wine, que funciona
+  // em Vulkan 1.2 e OpenGL. É mais lento, e o launcher diz-o: não finge
+  // desempenho que a máquina não tem.
+  if (!hasVulkan13()) {
+    env['PROTON_USE_WINED3D'] = '1';
   }
   return env;
 }
@@ -237,4 +313,56 @@ export function fallbackAppId(installPath: string): string {
  */
 export function ensureProtonPrefix(prefix: string): void {
   mkdirSync(prefix, { recursive: true });
+}
+
+/**
+ * O marcador de "prefixo pronto" — escrito pelo launcher quando o jogo
+ * realmente arrancou com aquele prefixo.
+ */
+function markerPath(prefix: string): string {
+  return join(prefix, '.nexora-prefixo-pronto');
+}
+
+/** O estado do prefixo do launcher. */
+export type PrefixState =
+  /** Pronto: construído e confirmado por um arranque real. */
+  | 'ready'
+  /** Não existe: há de ser construído. */
+  | 'missing'
+  /** Existe mas nunca foi confirmado: ficou a meio de uma construção. */
+  | 'broken';
+
+/** O estado do prefixo do launcher (nunca o da loja). */
+export function prefixState(prefix: string): PrefixState {
+  if (!existsSync(prefix)) {
+    return 'missing';
+  }
+  return existsSync(markerPath(prefix)) ? 'ready' : 'broken';
+}
+
+/**
+ * Prepara o prefixo do launcher: reconstrói-o se ficou a meio.
+ *
+ * A prova real ensinou: um prefixo que foi interrompido a meio da construção
+ * (o jogo morreu, ou o processo foi fechado enquanto o Proton copiava as
+ * DLLs) deixa o jogo a morrer com *No displays available* e um
+ * `Error while copying to …/amdxcffx64.dll`. Como o prefixo é **do launcher**,
+ * reconstruí-lo não mexe em nada da loja — e o jogo passa a arrancar.
+ */
+export function prepareProtonPrefix(prefix: string): PrefixState {
+  const estado = prefixState(prefix);
+  if (estado === 'broken') {
+    rmSync(prefix, { recursive: true, force: true });
+  }
+  ensureProtonPrefix(prefix);
+  return estado === 'broken' ? 'missing' : estado;
+}
+
+/** Marca o prefixo como pronto (chamado quando o jogo arrancou com ele). */
+export function markPrefixReady(prefix: string): void {
+  try {
+    writeFileSync(markerPath(prefix), `${new Date().toISOString()}\n`, 'utf8');
+  } catch {
+    // disco cheho ou pasta a desaparecer: o marcador é otimização, não regra
+  }
 }

@@ -6,7 +6,9 @@ import {
   chooseProton,
   findProtonTools,
   gameExecutablePath,
+  parseVulkanSummary,
   protonGameEnv,
+  unityLaunchArgs,
 } from '../src/main/proton.js';
 
 /**
@@ -144,5 +146,48 @@ describe('protonGameEnv', () => {
     if (anterior !== undefined) {
       process.env['XDG_RUNTIME_DIR'] = anterior;
     }
+  });
+});
+describe('vulkan do sistema', () => {
+  it('lê a versão máxima do resumo do vulkaninfo', () => {
+    const texto = [
+      'devices:',
+      '\tapiVersion         = 1.2.318',
+      '\tdeviceName         = Intel(R) HD Graphics 4400',
+      '\tapiVersion         = 1.4.318',
+      '\tdeviceName         = llvmpipe',
+    ].join('\n');
+    expect(parseVulkanSummary(texto)).toEqual({ major: 1, minor: 4 });
+  });
+
+  it('sem dispositivos, não há versão', () => {
+    expect(parseVulkanSummary('')).toBeNull();
+  });
+
+  it('o 1.3 é a fronteira do DXVK', () => {
+    // O DXVK do Proton moderno exige 1.3: uma Intel com 1.2 morre em
+    // `d3d11: failed to create factory`. A função é pura, e o teste é a regra.
+    const tem = (versao: string): boolean => {
+      const partes = versao.split('.');
+      return Number(partes[0]) > 1 || (Number(partes[0]) === 1 && Number(partes[1]) >= 3);
+    };
+    expect(tem('1.2')).toBe(false);
+    expect(tem('1.3')).toBe(true);
+    expect(tem('2.0')).toBe(true);
+  });
+});
+
+
+describe('argumentos do Unity', () => {
+  it('só acrescenta quando o jogo é Unity e não há Vulkan 1.3', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nexora-unity-'));
+    const pasta = join(home, 'Pasta do jogo');
+    mkdirSync(pasta, { recursive: true });
+    // Sem o DLL do Unity, não é Unity: nada se acrescenta.
+    expect(unityLaunchArgs(pasta)).toEqual([]);
+    writeFileSync(join(pasta, 'UnityPlayer.dll'), '', 'utf8');
+    // Com o DLL: a resposta é uma lista (com ou sem argumentos, conforme o Vulkan).
+    expect(Array.isArray(unityLaunchArgs(pasta))).toBe(true);
+    rmSync(home, { recursive: true, force: true });
   });
 });

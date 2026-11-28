@@ -1900,3 +1900,40 @@ Mexer no prefixo da loja (apagar, actualizar ou migrar) — a decisão é dona d
 cliente da Steam; o launcher só corre o jogo ao lado. Os saves do jogo dentro
 do prefixo da loja não são copiados para o prefixo do launcher: copiá-los sem
 pedir seria mexer em dados do utilizador sem consentimento.
+
+## Fase 18 — Placa sem Vulkan 1.3 e observador de sessões (2026-11-28)
+
+### Entregue
+
+- [x] **A versão do Vulkan é medida, não presumida** (`proton.ts`) — o
+      `vulkaninfo --summary` dá a versão máxima por dispositivo; o DXVK do
+      Proton moderno exige **1.3**, e uma Intel HD 4400 fica-se pelo 1.2.
+- [x] **Sem Vulkan 1.3, o jogo corre na mesma** — o ambiente do jogo passa a
+      levar `PROTON_USE_WINED3D=1` (o renderizador do próprio Wine, que serve
+      Vulkan 1.2/OpenGL) e os jogos Unity levam `-force-d3d11` — o argumento
+      do Unity que evita o *could not create a DXGI factory*. A interface
+      avisa que é mais lento: não finge desempenho.
+- [x] **Observador de sessões** (`session-watch.ts`) — lê a tabela de
+      processos e mede o jogo **seja quem o abrir** (o cliente da loja, um
+      atalho, o hub). Parar uma sessão observada pága a medição, não o jogo.
+- [x] **Prefixos auto-reparáveis** — um prefixo do launcher que ficou a meio
+      de uma construção é reconstruído; o prefixo **da loja** nunca é tocado.
+
+### Prova de execução real (2026-11-28)
+
+- `pnpm typecheck` limpo; **867 testes verdes** (mais 9: parser do Vulkan,
+  prefixos e observador);
+- a causa raiz, do próprio DXVK: *Skipping: Device does not support Vulkan 1.3 /
+  DXVK: No adapters found… A Vulkan 1.3 capable setup is required*;
+- **R.E.P.O.** pelo hub, no ecrã principal do utilizador: menu do jogo
+  (SALA PRIVADA / SALA PÚBLICA / JUNTAR-SE A UM AMIGO) renderizado;
+- **Silver Pines** pelo hub, com `-force-d3d11` + wined3d: janela aberta e
+  processo vivo (o log do Unity mostra o *D3D12 Device Filter* a escolher a
+  Intel com Feature Level 11.0);
+- as sessões medidas pelo hub: **628 s** (R.E.P.O.) e **428 s** (Silver Pines)
+  em execuções anteriores — e as actuais, pelo observador.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Instalar driver da placa NVIDIA (GT 740M) ou activar Optimus — são acções do
+sistema, donas do utilizador; o launcher detecta o que há e corre com isso.

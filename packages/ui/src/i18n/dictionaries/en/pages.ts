@@ -38,6 +38,7 @@ export const pages = {
   'runner.launch.missing': 'Executable not found.',
   'runner.session.started': 'Session started.',
   'runner.session.openingSteam': 'Opening in the Steam client — the session starts once the game appears.',
+  'runner.session.wined3d': 'No Vulkan 1.3 on this system, so the game runs on Wine’s renderer (wined3d) — it works, but it is slower. For real performance, install your graphics driver.',
   'runner.session.via.steam': 'Running through the Steam client.',
   'runner.session.via.runner': 'Running through the launcher.',
   'runner.session.notSeen': 'The game never appeared: the Steam client may not have opened it.',

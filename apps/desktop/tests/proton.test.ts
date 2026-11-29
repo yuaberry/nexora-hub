@@ -8,7 +8,6 @@ import {
   gameExecutablePath,
   parseVulkanSummary,
   protonGameEnv,
-  unityLaunchArgs,
 } from '../src/main/proton.js';
 
 /**
@@ -149,15 +148,19 @@ describe('protonGameEnv', () => {
   });
 });
 describe('vulkan do sistema', () => {
-  it('lê a versão máxima do resumo do vulkaninfo', () => {
+  it('lê a versão máxima da GPU real e ignora o software', () => {
+    // O llvmpipe (renderizador de CPU) anuncia 1.4: se contasse, a máquina
+    // pareceria capaz de DXVK e o jogo morreria. A prova real apanhou isto.
     const texto = [
       'devices:',
       '\tapiVersion         = 1.2.318',
       '\tdeviceName         = Intel(R) HD Graphics 4400',
+      '',
       '\tapiVersion         = 1.4.318',
-      '\tdeviceName         = llvmpipe',
+      '\tdeviceType         = PHYSICAL_DEVICE_TYPE_CPU',
+      '\tdeviceName         = llvmpipe (LLVM 20.1.2)',
     ].join('\n');
-    expect(parseVulkanSummary(texto)).toEqual({ major: 1, minor: 4 });
+    expect(parseVulkanSummary(texto)).toEqual({ major: 1, minor: 2 });
   });
 
   it('sem dispositivos, não há versão', () => {
@@ -178,19 +181,6 @@ describe('vulkan do sistema', () => {
 });
 
 
-describe('argumentos do Unity', () => {
-  it('só acrescenta quando o jogo é Unity e não há Vulkan 1.3', () => {
-    const home = mkdtempSync(join(tmpdir(), 'nexora-unity-'));
-    const pasta = join(home, 'Pasta do jogo');
-    mkdirSync(pasta, { recursive: true });
-    // Sem o DLL do Unity, não é Unity: nada se acrescenta.
-    expect(unityLaunchArgs(pasta)).toEqual([]);
-    writeFileSync(join(pasta, 'UnityPlayer.dll'), '', 'utf8');
-    // Com o DLL: a resposta é uma lista (com ou sem argumentos, conforme o Vulkan).
-    expect(Array.isArray(unityLaunchArgs(pasta))).toBe(true);
-    rmSync(home, { recursive: true, force: true });
-  });
-});
 
 describe('offload da GPU discreta', () => {
   it('só liga o offload quando ele dá um Vulkan melhor', () => {

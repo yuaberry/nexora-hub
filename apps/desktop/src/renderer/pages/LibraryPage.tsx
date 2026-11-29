@@ -9,7 +9,10 @@ import type { CollectionView, LaunchResultView } from '../../shared/preload-api.
 
 /** A mensagem de um arranque que correu bem — chaves explícitas. */
 function launchOk(result: Extract<LaunchResultView, { ok: true }>, t: Translator): string {
-  return result.via === 'steam' ? t('runner.session.openingSteam') : t('runner.session.started');
+  const base = result.via === 'steam' ? t('runner.session.openingSteam') : t('runner.session.started');
+  // O cliente da loja está alterado por outra ferramenta: o jogo corre, mas o
+  // online oficial precisa de um cliente limpo — a nota diz ao jogador.
+  return result.note === 'steam-altered' ? `${base} ${t('runner.session.note.steamAltered')}` : base;
 }
 
 /** A mensagem de um arranque recusado — chaves explícitas, nunca dinâmicas. */

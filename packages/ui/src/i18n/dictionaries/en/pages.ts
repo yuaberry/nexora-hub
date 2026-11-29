@@ -41,6 +41,7 @@ export const pages = {
   'runner.session.wined3d': 'No Vulkan 1.3 on this system, so the game runs on Wine’s renderer (wined3d) — it works, but it is slower. For real performance, install your graphics driver.',
   'runner.session.via.steam': 'Running through the Steam client.',
   'runner.session.via.runner': 'Running through the launcher.',
+  'runner.session.note.steamAltered': 'O jogo corre, mas o online oficial precisa de um cliente da Steam limpo — o actual está a correr com outra ferramenta.',
   'runner.session.notSeen': 'The game never appeared: the Steam client may not have opened it.',
   'runner.session.steamAltered': 'The Steam client is running with a third-party tool that stops it from opening games. Close the Steam client and press Play again — the launcher opens it clean.',
   'runner.session.ended': 'Session ended.',

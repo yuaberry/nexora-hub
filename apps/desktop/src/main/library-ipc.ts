@@ -12,6 +12,8 @@ import { accessSync, constants } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
+import { processTableHas } from './session-watch.js';
+import { hasVulkan13 } from './proton.js';
 import { app, globalShortcut, ipcMain } from 'electron';
 import { LocalGameRunner, resolveLaunchPlan, type LaunchContext } from '@nexora/runner';
 import { DEFAULT_API_BASE_URL } from './config.js';
@@ -23,7 +25,7 @@ import { findGameMode } from './optimizer.js';
 import { installDesktopShortcut } from './shortcuts.js';
 import { openExternal } from './window.js';
 import { findSteamClient, runningClientInjection, steamClientEnv, steamRunUrl } from './steam-client.js';
-import { chooseProton, fallbackAppId, gameExecutablePath, markPrefixReady, prepareProtonPrefix, protonGameEnv, unityLaunchArgs } from './proton.js';
+import { chooseProton, fallbackAppId, gameExecutablePath, markPrefixReady, prepareProtonPrefix, protonGameEnv } from './proton.js';
 import type {
   AppInfoView,
   DesktopGameView,
@@ -85,6 +87,8 @@ function terminarSessaoOficial(
   launchToken: unknown,
   runner: LocalGameRunner,
   library: LocalLibrary,
+  /** Quem abriu o jogo: o cliente da loja ou o launcher (pelo Proton). */
+  via: 'runner' | 'steam',
 ): LaunchResultView & { ok: true } {
   const sessionEnd = runner.wait(observada.session.sessionId);
   const emCurso = { title: game.title, startedAt: observada.session.startedAt };
@@ -100,12 +104,31 @@ function terminarSessaoOficial(
       library.addPlayedSeconds(game.externalKey, summary.durationSeconds, summary.endedAt ?? new Date().toISOString());
     }
   });
-  return { ok: true, sessionId: observada.session.sessionId, gameId: observada.session.gameId, startedAt: observada.session.startedAt, via: 'steam' };
+  return { ok: true, sessionId: observada.session.sessionId, gameId: observada.session.gameId, startedAt: observada.session.startedAt, via };
 }
 
-/** A raiz da instalação do cliente (para o Proton saber onde está a loja). */
+/**
+ * A raiz da instalação do cliente (para o Proton saber onde está a loja).
+ *
+ * A raiz é a pasta que contém `steamapps` — e não a mãe do cliente: o
+ * `steam.sh` vive *dentro* dela. A prova real apanhou este erro com um
+ * `dirname` a mais: o Proton não encontrava o cliente, o Steamworks não
+ * inicializava e o jogo saía com *Steam not initialized. Quitting game.*
+ */
 function steamClientRoot(): string {
-  return dirname(dirname(findSteamClient() ?? join(homedir(), '.local', 'share', 'Steam', 'steam.sh')));
+  const cliente = findSteamClient() ?? join(homedir(), '.local', 'share', 'Steam', 'steam.sh');
+  let pasta = dirname(cliente);
+  for (let nivel = 0; nivel < 3; nivel += 1) {
+    if (existsSync(join(pasta, 'steamapps'))) {
+      return pasta;
+    }
+    const pai = dirname(pasta);
+    if (pai === pasta) {
+      break;
+    }
+    pasta = pai;
+  }
+  return dirname(cliente);
 }
 
 /**
@@ -174,6 +197,53 @@ function observarJogoPeloCliente(game: { readonly steamAppId: string | null }): 
   }).unref();
 }
 
+
+/** Quanto tempo o cliente tem para abrir o jogo antes do fallback. */
+const CLIENTE_ESPERA_MS = 75_000;
+
+/**
+ * Se o cliente não abriu o jogo a tempo, o launcher corre-o pelo Proton.
+ *
+ * A regra é conservadora: só entra quando o processo **não existe** no fim
+ * da espera. Se o jogo abrir entretanto, o observador já mede a sessão — e o
+ * caminho oficial (o cliente, com o online) continua a ser o preferido.
+ */
+async function fallbackSeNaoAbrir(game: {
+  readonly externalKey: string;
+  readonly installPath: string | null;
+  readonly executablePath: string | null;
+  readonly steamAppId: string | null;
+}): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, CLIENTE_ESPERA_MS));
+  const executavel =
+    game.executablePath !== null && game.installPath !== null
+      ? gameExecutablePath(game.installPath, game.executablePath)
+      : null;
+  if (executavel === null || processTableHas(basename(executavel))) {
+    return;
+  }
+  const escolha =
+    game.steamAppId !== null
+      ? chooseProton(game.steamAppId)
+      : game.installPath !== null
+        ? chooseProton(fallbackAppId(game.installPath))
+        : { ok: false as const, reason: 'no-proton' as const };
+  if (!escolha.ok) {
+    return;
+  }
+  prepareProtonPrefix(escolha.prefix);
+  spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
+    detached: true,
+    stdio: 'ignore',
+    cwd: game.installPath ?? undefined,
+    env: {
+      ...protonGameEnv(),
+      STEAM_COMPAT_DATA_PATH: escolha.prefix,
+      STEAM_COMPAT_CLIENT_INSTALL_PATH: steamClientRoot(),
+      ...(game.steamAppId === null ? {} : { SteamAppId: game.steamAppId, STEAM_COMPAT_APP_ID: game.steamAppId }),
+    },
+  }).unref();
+}
 
 /** Limites de validação dos argumentos do renderer. */
 const MAX_ID_LENGTH = 512;
@@ -402,42 +472,43 @@ export function registerIpc(dependencies: IpcDependencies): void {
     }
 
     // Caminho oficial: um jogo que veio de uma loja com cliente abre pelo
-    // cliente. O Proton (com os shaders já compilados), a sobreposição e a
-    // verificação de licença são dele — correr o `.exe` pelo Wine do sistema
-    // era o que fazia os jogos "não acontecer nada" (D3D12 sem DXVK, e a API
-    // da Steam por inicializar). O launcher pede ao cliente e **mede** a
-    // sessão observando o processo real.
-    // Jogos da loja abrem pelo **cliente oficial**: a prova real ensinou que
-    // lançado fora dele o jogo morre com `Steamworks failed to initialize
-    // (NoSteamClient)` — o Steamworks precisa do tubo do cliente. O launcher
-    // pede ao cliente (que é o dono do Proton, da sobreposição, da licença e
-    // do online) e **mede** a sessão pelo observador de processos.
-    if (game.steamAppId !== null && findSteamClient() !== null) {
-      const clienteOficial = findSteamClient();
-      const alterado = runningClientInjection();
-      if (alterado === null) {
-        // Sem cliente a correr, arranca-se limpo (sem os injectores de
-        // terceiros): é ele que vai abrir o jogo.
-        void garantirCliente(clienteOficial ?? '');
-        // A sessão é medida pelo observador assim que o jogo aparecer.
-        void observarJogoPeloCliente(game);
-        return {
-          ok: true,
-          sessionId: `cliente-${game.externalKey}`,
-          gameId: game.externalKey,
-          startedAt: new Date().toISOString(),
-          via: 'steam',
-        };
-      }
-      // Cliente alterado por outra ferramenta: recusar com o motivo é honesto.
-      return { ok: false, reasonKey: 'steam-altered' };
+    // **cliente oficial** — dono do Proton (com os shaders já compilados), da
+    // sobreposição, da licença e do online. Lançado fora dele o jogo morre com
+    // `Steamworks failed to initialize (NoSteamClient)`: o Steamworks precisa
+    // do tubo do cliente. Mas o cliente só é o preferido quando consegue
+    // abrir: sem Vulkan 1.3 o DXVK morre (*d3d11: failed to create factory*) e
+    // pedir ao cliente nesse estado só suja a sessão — a prova real apanhou
+    // os dois casos. Sem 1.3, o launcher corre o jogo pela camada que a
+    // máquina aguenta (wined3d), no prefixo que é só dele.
+    const clienteOficial = findSteamClient();
+    const clienteAlterado =
+      game.steamAppId !== null && clienteOficial !== null && runningClientInjection() !== null;
+    if (game.steamAppId !== null && clienteOficial !== null && !clienteAlterado && hasVulkan13()) {
+      // Sem cliente a correr, arranca-se limpo (sem os injectores de
+      // terceiros): é ele que vai abrir o jogo.
+      void garantirCliente(clienteOficial);
+      // A sessão é medida pelo observador assim que o jogo aparecer.
+      void observarJogoPeloCliente(game);
+      // E se o cliente não abrir o jogo (driver, prefixo, actualização), o
+      // launcher corre-o pela camada que lhe corresponde — quem carregou em
+      // Jogar joga, não fica à espera de uma janela que não vem.
+      void fallbackSeNaoAbrir(game);
+      return {
+        ok: true,
+        sessionId: `cliente-${game.externalKey}`,
+        gameId: game.externalKey,
+        startedAt: new Date().toISOString(),
+        via: 'steam',
+      };
     }
-
-    // Sem AppID (jogos do utilizador, fora das lojas): o caminho é o do
-    // launcher — a camada que o jogo conhece, num prefixo que é só dele.
+    // Sem cliente (ou com o cliente alterado, ou sem Vulkan 1.3), o caminho é
+    // o do launcher: a camada que o jogo conhece, num prefixo que é só dele —
+    // um jogo da loja escolhe o Proton pela pasta da loja, um jogo do
+    // utilizador pela pasta de instalação. A interface diz que o online
+    // oficial precisa de um cliente limpo.
     const escolha =
-      game.steamAppId === null && game.installPath !== null
-        ? chooseProton(fallbackAppId(game.installPath))
+      game.installPath !== null
+        ? chooseProton(game.steamAppId ?? fallbackAppId(game.installPath))
         : { ok: false as const, reason: 'no-proton' as const };
     if (escolha.ok) {
       {
@@ -454,7 +525,7 @@ export function registerIpc(dependencies: IpcDependencies): void {
           // Um prefixo que ficou a meio da construção é reconstruído: o jogo
           // morreria com *No displays available* e um `Error while copying`.
           prepareProtonPrefix(escolha.prefix);
-          spawn(join(escolha.tool.dir, 'proton'), ['run', executavel, ...unityLaunchArgs(game.installPath)], {
+          spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
             detached: true,
             stdio: 'ignore',
             cwd: game.installPath,
@@ -477,40 +548,9 @@ export function registerIpc(dependencies: IpcDependencies): void {
               markPrefixReady(escolha.prefix);
             }
           });
-          return terminarSessaoOficial(observada, game, launchToken, runner, library);
+          return terminarSessaoOficial(observada, game, launchToken, runner, library, 'runner');
         }
       }
-    }
-
-    const clienteOficial = game.steamAppId !== null ? findSteamClient() : null;
-    if (game.steamAppId !== null && clienteOficial !== null) {
-      // Um cliente alterado por outra ferramenta arranca mas não abre jogos:
-      // o pedido perder-se-ia sem explicação. Recusar com o motivo é o honesto.
-      const injuncao = runningClientInjection();
-      if (injuncao !== null) {
-        return { ok: false, reasonKey: 'steam-altered' };
-      }
-      const observada = await runner.observe({
-        gameId: game.externalKey,
-        // O nome do executável do jogo: o processo real (no Proton, a linha
-        // de comandos contém o caminho do `.exe`).
-        processMatch: basename(game.executablePath),
-      });
-      if (!observada.ok) {
-        return { ok: false, reasonKey: observada.reasonKey };
-      }
-      // O cliente oficial arranca com o URL do jogo: **directamente**, não
-      // pelo que o sistema tenha registado no ambiente de trabalho (que pode
-      // ser outro programa qualquer a fazer-se passar pelo cliente), e com
-      // ambiente limpo — sem as variáveis que injudam bibliotecas noutros
-      // processos.
-      spawn(clienteOficial, [steamRunUrl(game.steamAppId)], {
-        detached: true,
-        stdio: 'ignore',
-        env: steamClientEnv(clienteOficial),
-      }).unref();
-
-      return terminarSessaoOficial(observada, game, launchToken, runner, library);
     }
 
     // O plano de arranque decide a camada (nativo ou Wine/Proton) — e sem
@@ -582,6 +622,9 @@ export function registerIpc(dependencies: IpcDependencies): void {
       gameId: outcome.session.gameId,
       startedAt: outcome.session.startedAt,
       via: 'runner',
+      // O cliente da loja está alterado por outra ferramenta: o jogo corre, mas
+      // o online oficial precisa de um cliente limpo — a interface avisa.
+      ...(clienteAlterado ? { note: 'steam-altered' as const } : {}),
     };
   });
 

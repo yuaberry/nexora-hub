@@ -119,6 +119,12 @@ export type LaunchResultView =
        * arrancou o executável do utilizador.
        */
       readonly via: 'runner' | 'steam';
+      /**
+       * Uma nota para quem joga. `steam-altered` = o jogo corre pelo launcher
+       * porque o cliente da loja está a correr com outra ferramenta — o
+       * online oficial precisa de um cliente limpo.
+       */
+      readonly note?: 'steam-altered';
     }
   | { readonly ok: false; readonly reasonKey: LaunchRefusalKey };
 

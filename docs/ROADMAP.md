@@ -2170,3 +2170,44 @@ a presença do hub é a que a API da conta guarda. O estado do cliente nesta
 máquina (arrancado pelo toolkit SLSsteam, sem janela visível) impede a
 verificação directa — a prova de que o jogo abre pelo cliente ficou feita
 (o registo do jogo no prefixo da loja).
+
+## Fase 25 — O launcher abre o jogo quando a loja não consegue (2026-11-29)
+
+### Entregue
+
+- [x] **A raiz do cliente** (`steamClientRoot`) — a pasta que contém
+      `steamapps`, e não a mãe do cliente. Com um `dirname` a mais, o Proton
+      não encontrava o cliente: o Steamworks não inicializava e o jogo saía
+      com *Steam not initialized. Quitting game.*
+- [x] **O `via` honesto** — o caminho do Proton reportava `steam` porque
+      reutilizava a função do cliente; agora diz `runner`, e a interface
+      mostra a nota de que o online oficial precisa de um cliente limpo.
+- [x] **A decisão da Fase 18 consolidada** — sem Vulkan 1.3 o cliente da loja
+      não é pedido: o DXVK morre sempre (*d3d11: failed to create factory*) e
+      pedir ao cliente nesse estado só suja a sessão (o jogo aparecia 75 s
+      depois, pelo fallback, e crashava). O launcher corre o jogo com
+      `wined3d` — a camada que a máquina aguenta.
+- [x] **O parser do Vulkan ignora software** — o `llvmpipe` anuncia 1.4 e
+      fazia a máquina parecer capaz de DXVK; corrigido no core e no desktop,
+      com teste.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **886 testes verdes** (7 saltos;
+  `tests/proton.test.ts` cobre o parser e o `llvmpipe`);
+- **JOGAR pelo hub**: `{"ok":true,"via":"runner"}` em 1 227 ms — sem espera
+  de 75 s, sem crash;
+- a janela **R.E.P.O. 1366x768** está no ecrã, o processo vivo e o
+  observador a medir a sessão (76 s e a contar);
+- o registo do jogo: **zero crashes**, sem *Steam not initialized*, com
+  *Leave to Main Menu* — o jogo chegou ao menu;
+- a mesma operação, antes desta fase: `Crash!!!` com *Steam not initialized*.
+
+### Fora do escopo desta fase (deliberadamente)
+
+A presença do **cliente da Steam** (o ícone verde e *"Jogando R.E.P.O."* na
+lista de amigos) nasce do cliente a abrir o jogo. Nesta máquina o cliente não
+consegue abri-lo (o DXVK exige Vulkan 1.3 e a Intel HD 4400 dá 1.2; a NVIDIA
+Kepler com driver 470 também fica no 1.2), por isso o jogo corre pelo
+launcher — e a Steam não regista *Jogando*. O hub prova a sua própria
+presença (Fase 24); a do cliente depende do hardware, não do launcher.

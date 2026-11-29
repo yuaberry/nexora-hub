@@ -176,24 +176,37 @@ function slug(nome: string): string {
 }
 
 /**
- * A versão máxima do Vulkan a partir do texto do `vulkaninfo --summary`.
+ * A versão máxima do Vulkan entre os dispositivos **reais** (não de software).
  *
- * Função pura: o texto entra, o `{major, minor}` sai (ou `null` quando não há
- * nenhum dispositivo). O DXVK do Proton moderno exige **Vulkan 1.3** — e é a
- * prova real desta fase que o ensinou: uma Intel HD 4400 (Vulkan 1.2) faz o
- * jogo morrer em `d3d11: failed to create factory`, com o DXVK a escrever
- * *No adapters found… A Vulkan 1.3 capable setup is required*.
+ * O parser ignora os adaptadores de software (llvmpipe, SwiftShader): um
+ * renderizador de CPU anuncia Vulkan 1.4 e faria a máquina parecer capaz de
+ * DXVK, quando na verdade não tem GPU para isso. A prova real ensinou: com
+ * esta função a achar que havia 1.3, o jogo não recebia o `wined3d` e morria
+ * em *d3d11: failed to create factory* — o DXVK exige 1.3 e a Intel HD 4400
+ * fica-se pelo 1.2.
  */
 export function parseVulkanSummary(text: string): { major: number; minor: number } | null {
   let melhor: { major: number; minor: number } | null = null;
-  for (const linha of text.split('\n')) {
-    const m = /apiVersion\s*=\s*(\d+)\.(\d+)/.exec(linha);
-    if (m === null) {
+  // O `vulkaninfo --summary` imprime um bloco por dispositivo, separado por
+  // linhas em branco: o apiVersion vem antes do nome, por isso o bloco é lido
+  // inteiro antes de decidir.
+  for (const bloco of text.split(/\n\s*\n/)) {
+    const nome = /deviceName\s*=\s*(.+)/.exec(bloco)?.[1] ?? '';
+    const tipo = /deviceType\s*=\s*(.+)/.exec(bloco)?.[1] ?? '';
+    const versao = /apiVersion\s*=\s*(\d+)\.(\d+)/.exec(bloco);
+    if (versao === null) {
       continue;
     }
-    const versao = { major: Number(m[1]), minor: Number(m[2]) };
-    if (melhor === null || versao.major > melhor.major || (versao.major === melhor.major && versao.minor > melhor.minor)) {
-      melhor = versao;
+    if (/llvmpipe|swiftshader|software|softpipe/i.test(nome) || /CPU/i.test(tipo)) {
+      continue;
+    }
+    const candidata = { major: Number(versao[1]), minor: Number(versao[2]) };
+    if (
+      melhor === null ||
+      candidata.major > melhor.major ||
+      (candidata.major === melhor.major && candidata.minor > melhor.minor)
+    ) {
+      melhor = candidata;
     }
   }
   return melhor;
@@ -256,25 +269,6 @@ export function discreteGpuOffload(): boolean {
   return melhor;
 }
 
-/**
- * Os argumentos de arranque de um jogo Unity sem Vulkan 1.3.
- *
- * A prova real desta fase: um jogo Unity feito para D3D12 morria em
- * *could not create a DXGI factory* — e, com o renderizador do Wine, em
- * *d3d11: failed to create factory* também. O argumento `-force-d3d11` é o
- * do próprio Unity: o jogo passa a usar D3D11, que o renderizador do Wine
- * consegue servir. Sem Vulkan 1.3, este argumento é o que separa um jogo que
- * abre de um jogo que crasha.
- */
-export function unityLaunchArgs(installPath: string): readonly string[] {
-  // Sem o DLL do Unity, o jogo não é Unity: não há argumento a acrescentar.
-  if (!existsSync(join(installPath, 'UnityPlayer.dll'))) {
-    return [];
-  }
-  // Sem Vulkan 1.3, o D3D12 morre: o Unity passa a D3D11, que o renderizador
-  // do Wine serve. Com Vulkan 1.3, o jogo corre como foi feito — sem tocar.
-  return hasVulkan13() ? [] : ['-force-d3d11'];
-}
 
 /**
  * O ambiente completo do jogo.

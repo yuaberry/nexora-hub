@@ -23,7 +23,7 @@ import { findGameMode } from './optimizer.js';
 import { installDesktopShortcut } from './shortcuts.js';
 import { openExternal } from './window.js';
 import { findSteamClient, runningClientInjection, steamClientEnv, steamRunUrl } from './steam-client.js';
-import { chooseProton, gameExecutablePath, markPrefixReady, prepareProtonPrefix, protonGameEnv, unityLaunchArgs } from './proton.js';
+import { chooseProton, fallbackAppId, gameExecutablePath, markPrefixReady, prepareProtonPrefix, protonGameEnv, unityLaunchArgs } from './proton.js';
 import type {
   AppInfoView,
   DesktopGameView,
@@ -134,6 +134,46 @@ async function esperarProcesso(nome: string, esperaMs: number): Promise<boolean>
   }
   return false;
 }
+
+/**
+ * Garante que o cliente oficial está a correr (limpo).
+ *
+ * Se não estiver, arranca-se com o ambiente limpo — sem os injectores de
+ * terceiros. A promessa não precisa de ser esperada: quem abre a janela é o
+ * cliente, e a sessão é medida pelo observador de processos.
+ */
+function garantirCliente(clientPath: string): void {
+  if (runningClientInjection() !== null) {
+    return;
+  }
+  spawn(clientPath, [], {
+    detached: true,
+    stdio: 'ignore',
+    env: steamClientEnv(clientPath),
+  }).unref();
+}
+
+/**
+ * Pede ao cliente oficial que abra o jogo.
+ *
+ * A sessão é medida pelo observador quando o processo real aparece — aqui
+ * só se encaminha o pedido, porque o jogo (e o Steamworks) são do cliente.
+ */
+function observarJogoPeloCliente(game: { readonly steamAppId: string | null }): void {
+  if (game.steamAppId === null) {
+    return;
+  }
+  const cliente = findSteamClient();
+  if (cliente === null || cliente === '') {
+    return;
+  }
+  spawn(cliente, [steamRunUrl(game.steamAppId)], {
+    detached: true,
+    stdio: 'ignore',
+    env: steamClientEnv(cliente),
+  }).unref();
+}
+
 
 /** Limites de validação dos argumentos do renderer. */
 const MAX_ID_LENGTH = 512;
@@ -367,14 +407,40 @@ export function registerIpc(dependencies: IpcDependencies): void {
     // era o que fazia os jogos "não acontecer nada" (D3D12 sem DXVK, e a API
     // da Steam por inicializar). O launcher pede ao cliente e **mede** a
     // sessão observando o processo real.
-    // Caminho do jogo com a camada que lhe corresponde (Proton): a prova real
-    // mostrou que um jogo cujo prefixo foi criado por um Proton específico
-    // **crasha** com outro — e que sem `XDG_RUNTIME_DIR` o jogo morre com
-    // "no displays available". O prefixo do jogo nunca é tocado: se a
-    // ferramenta que o criou não existir, corre num prefixo novo, ao lado.
-    if (game.steamAppId !== null) {
-      const escolha = chooseProton(game.steamAppId);
-      if (escolha.ok) {
+    // Jogos da loja abrem pelo **cliente oficial**: a prova real ensinou que
+    // lançado fora dele o jogo morre com `Steamworks failed to initialize
+    // (NoSteamClient)` — o Steamworks precisa do tubo do cliente. O launcher
+    // pede ao cliente (que é o dono do Proton, da sobreposição, da licença e
+    // do online) e **mede** a sessão pelo observador de processos.
+    if (game.steamAppId !== null && findSteamClient() !== null) {
+      const clienteOficial = findSteamClient();
+      const alterado = runningClientInjection();
+      if (alterado === null) {
+        // Sem cliente a correr, arranca-se limpo (sem os injectores de
+        // terceiros): é ele que vai abrir o jogo.
+        void garantirCliente(clienteOficial ?? '');
+        // A sessão é medida pelo observador assim que o jogo aparecer.
+        void observarJogoPeloCliente(game);
+        return {
+          ok: true,
+          sessionId: `cliente-${game.externalKey}`,
+          gameId: game.externalKey,
+          startedAt: new Date().toISOString(),
+          via: 'steam',
+        };
+      }
+      // Cliente alterado por outra ferramenta: recusar com o motivo é honesto.
+      return { ok: false, reasonKey: 'steam-altered' };
+    }
+
+    // Sem AppID (jogos do utilizador, fora das lojas): o caminho é o do
+    // launcher — a camada que o jogo conhece, num prefixo que é só dele.
+    const escolha =
+      game.steamAppId === null && game.installPath !== null
+        ? chooseProton(fallbackAppId(game.installPath))
+        : { ok: false as const, reason: 'no-proton' as const };
+    if (escolha.ok) {
+      {
         const executavel = gameExecutablePath(game.installPath, game.executablePath);
         if (executavel !== null) {
           const observada = await runner.observe({
@@ -399,8 +465,9 @@ export function registerIpc(dependencies: IpcDependencies): void {
               STEAM_COMPAT_DATA_PATH: escolha.prefix,
               STEAM_COMPAT_CLIENT_INSTALL_PATH: steamClientRoot(),
               // O AppID: a loja e a sobreposição sabem a que jogo pertence.
-              SteamAppId: game.steamAppId,
-              STEAM_COMPAT_APP_ID: game.steamAppId,
+              ...(game.steamAppId === null
+                ? {}
+                : { SteamAppId: game.steamAppId, STEAM_COMPAT_APP_ID: game.steamAppId }),
             },
           }).unref();
           // Quando o jogo aparece, o prefixo fica confirmado para a próxima

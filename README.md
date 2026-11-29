@@ -104,6 +104,10 @@ código de saída, tempo gravado).
   desempenho que a máquina não tem
 - **Observador de sessões** — o tempo jogado é medido mesmo quando o jogo é
   aberto pelo cliente da Steam, por um atalho ou pelo hub
+- **Jogos da loja abrem pelo cliente oficial** — o Proton, a sobreposição, a
+  licença e o Steamworks são do cliente; o launcher pede-lhe e **mede** a
+  sessão observando o processo real (lançar fora do cliente faz o jogo morrer
+  com *NoSteamClient*)
 - **A camada que o jogo conhece** — o launcher descobre qual é o Proton que
   criou o prefixo do jogo e corre-o com essa ferramenta: um jogo cujo prefixo
   nasceu no GE-Proton já não morre com o Proton oficial (e vice-versa)

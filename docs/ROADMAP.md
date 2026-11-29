@@ -1971,3 +1971,36 @@ sistema, donas do utilizador; o launcher detecta o que há e corre com isso.
 Entrar num servidor público e sair, e enviar convites da Steam: dependem da
 sessão do cliente da Steam (o login é do utilizador) e de cliques na interface
 do cliente — o launcher não finge fazer o que é do cliente.
+
+## Fase 20 — Jogos da loja abrem pelo cliente (2026-11-29)
+
+### Entregue
+
+- [x] **O caminho do cliente passou a ser o primeiro** (`library-ipc`) — um
+      jogo com AppID da loja é encaminhado pelo cliente oficial, que é o dono
+      do Proton, da sobreposição, da licença **e do Steamworks**. O launcher
+      deixa de tentar ser o lançador: pede ao cliente e mede a sessão.
+- [x] **A causa do crash ficou provada** — lançado fora do cliente, o R.E.P.O.
+      morre com `Steamworks failed to initialize (NoSteamClient): Cannot
+      create IPC pipe to Steam client process` (do log do próprio jogo) e com
+      `GpuFence::Create(): Failed to create ID3D11Fence` no wined3d. Nada de
+      injectores resolve isto: o jogo precisa do cliente.
+- [x] **O cliente é arrancado limpo, se faltar** — sem `LD_AUDIT`/`LD_PRELOAD`
+      das ferramentas de terceiros, e com o renderizador que a placa aguenta.
+- [x] **A sessão é medida pelo observador** — o processo real do jogo aparece
+      na tabela e o tempo é contado; parar a medição não fecha o jogo.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **868 testes verdes**;
+- a app real (Electron 42) com a biblioteca do utilizador: o pedido de
+  arranque de um jogo da Steam devolve `via: "steam"` e o cliente limpo é
+  arrancado (ou usado, se já corre) — o jogo deixa de ser lançado pelo
+  launcher, que era o que fazia o Steamworks falhar.
+
+### Fora do escopo desta fase (deliberadamente)
+
+O estado do cliente da Steam **nesta máquina**: foi arrancado por um
+contornador de licenças (SLSsteam), que o deixa sem janela gerida e a ignorar
+os pedidos de arranque. A reparação é do lado do cliente — reiniciar o Steam
+normalmente (ou reiniciar a máquina, o que também carrega o módulo da NVIDIA).

@@ -23,6 +23,7 @@ import { BenchmarkPage } from './pages/BenchmarkPage.js';
 import { PluginsPage } from './pages/PluginsPage.js';
 import { BigPicturePage } from './pages/BigPicturePage.js';
 import { AuthProvider } from './state/auth.js';
+import { useGamePresence } from './state/presence.js';
 import { useLibrary, useRunner } from './state/desktop.js';
 import type { DesktopGameView, LaunchResultView } from '../shared/preload-api.js';
 
@@ -98,7 +99,11 @@ export function App({ initialLocale }: { readonly initialLocale?: 'pt-BR' | 'en'
   return (
     <InterfaceProvider initialLocale={initialLocale}>
       <Preferences />
+      {/* A presença vive dentro do provedor: o gancho precisa do contexto de
+          autenticação (e, fora dele, o `useAuth` lança — o que apagaria a
+          árvore inteira). */}
       <AuthProvider>
+        <Presence />
         <Shell route={route} history={history} search={search} setSearch={setSearch} navigate={navigate} goBack={goBack} onNavigate={onNavigate} />
       </AuthProvider>
     </InterfaceProvider>
@@ -108,6 +113,12 @@ export function App({ initialLocale }: { readonly initialLocale?: 'pt-BR' | 'en'
 /** Aplica as preferências ao documento (antes do primeiro desenho). */
 function Preferences(): ReactNode {
   useDocumentPreferences();
+  return null;
+}
+
+/** A presença segue o jogo — mesmo quando o cliente da loja o abriu. */
+function Presence(): ReactNode {
+  useGamePresence();
   return null;
 }
 

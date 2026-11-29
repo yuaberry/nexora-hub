@@ -220,6 +220,9 @@ código de saída, tempo gravado).
 - **O teu progresso com a conta** — versões dos dois lados (computador e
   nuvem) com a decisão de conflito declarada: em sincronia, à frente de um
   lado, ou **divergente** (aí a escolha é tua)
+- **Apareces a jogar** — a presença segue o jogo: o launcher vê o jogo a
+  correr (aberto por ele, pela Steam ou por um atalho) e os amigos vêem
+  *"Jogando <jogo>"* — o coração pára quando o jogo acaba
 - **O save aparece sozinho** — a pasta de saves é vigiada: quando o jogo
   grava, o snapshot é arquivado sem carregar em nada, e a interface avisa
   (*"O jogo salvou — o save apareceu no hub"*)

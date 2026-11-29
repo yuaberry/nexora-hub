@@ -2128,3 +2128,45 @@ jogo sem pedir) e backups automáticos por tempo (a fase seguinte, se pedires).
 Vigiar pastas fora da biblioteca (o utilizador escolhe o que entra) e
 arquivar saves de jogos cuja pasta não foi resolvida — seria adivinhar onde
 um jogo desconhecido guarda o progresso.
+
+## Fase 24 — Presença automática (2026-11-29)
+
+### Entregue
+
+- [x] **Canal do observador** (`watch-ipc.ts` + preload + contrato) — o
+      renderer lê o que o observador vê a correr (`watch:running`) e é
+      avisado quando uma sessão começa ou acaba (`watch:changed`).
+- [x] **O gancho da presença** (`renderer/state/presence.ts`) — enquanto um
+      jogo observado corre e há sessão, bate o coração na API a cada 45 s (o
+      mesmo intervalo que a página de amigos anuncia); quando o jogo acaba,
+      pára. O token fica no `sessionStorage` do renderer — o processo
+      principal nunca o guarda.
+- [x] **A presença vem do jogo, não do lançador** — a prova real foi feita
+      com o R.E.P.O. aberto **fora** do hub (pelo Proton), e o amigo viu
+      "Jogadora" a jogar o R.E.P.O.
+
+### Bugs encontrados e corrigidos
+
+- [x] **O gancho da presença estava fora do `AuthProvider`** — o `useAuth`
+      lança excepção sem o contexto, e a árvore React inteira desaparecia
+      (ecrã em branco, `bodyLen: 9`). Movido para dentro do provedor e
+      reprovado.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **887 testes verdes**;
+- com o R.E.P.O. a correr: o observador relatou a sessão (84 s) e o amigo
+  viu **"Jogadora" a jogar o R.E.P.O.** — sem ninguém carregar em nada;
+- com o jogo fechado: 50 s depois a presença desapareceu (a validade é de
+  45 s, por desenho) e o amigo não viu ninguém;
+- a paragem da presença é a ausência do coração, não uma mentira: o registo
+  expira e é limpo pela escrita seguinte.
+
+### Fora do escopo desta fase (deliberadamente)
+
+A presença do **perfil da Steam** (*"Jogando R.E.P.O."* na Steam) é do
+cliente da Steam: o hub encaminha o jogo para lá (é o que dá autenticação), e
+a presença do hub é a que a API da conta guarda. O estado do cliente nesta
+máquina (arrancado pelo toolkit SLSsteam, sem janela visível) impede a
+verificação directa — a prova de que o jogo abre pelo cliente ficou feita
+(o registo do jogo no prefixo da loja).

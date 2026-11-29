@@ -150,6 +150,22 @@ const api: DesktopApi = {
     dissolve: (token) => ipcRenderer.invoke('family:dissolve', token) as Promise<FamilyResult>,
     games: (token) => ipcRenderer.invoke('family:games', token) as Promise<{ readonly ok: boolean; readonly items?: readonly FamilyGameView[]; readonly total?: number; readonly message?: string }>,
   },
+  watch: {
+    // O que o launcher vê a correr (o jogo medido pelo observador).
+    running: () => ipcRenderer.invoke('watch:running') as Promise<readonly { readonly gameId: string; readonly title: string; readonly startedAt: string; readonly seconds: number }[]>,
+    // Aviso quando uma sessão começa ou acaba (o '' é o fim).
+    onChange: (callback: (gameKey: string) => void) => {
+      const listener = (_event: unknown, gameKey: unknown): void => {
+        if (typeof gameKey === 'string') {
+          callback(gameKey);
+        }
+      };
+      ipcRenderer.on('watch:changed', listener);
+      return () => {
+        ipcRenderer.removeListener('watch:changed', listener);
+      };
+    },
+  },
   saves: {
     create: (gameKey, savePath, label) => ipcRenderer.invoke('saves:create', gameKey, savePath, label) as Promise<SourceOperationResult>,
     list: (gameKey) => ipcRenderer.invoke('saves:list', gameKey) as Promise<readonly SaveSnapshotView[]>,

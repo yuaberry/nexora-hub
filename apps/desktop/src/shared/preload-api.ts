@@ -1065,6 +1065,17 @@ export interface DesktopApi {
     readonly search: (query: string, limit?: number) => Promise<readonly SourceSearchHit[]>;
     readonly remove: (sourceId: string) => Promise<boolean>;
   };
+  readonly watch: {
+    /** As sessões que o observador vê a correr (o jogo, seja quem o abriu). */
+    readonly running: () => Promise<readonly {
+      readonly gameId: string;
+      readonly title: string;
+      readonly startedAt: string;
+      readonly seconds: number;
+    }[]>;
+    /** Aviso de mudança (devolve a função para deixar de ouvir). */
+    readonly onChange: (callback: (gameId: string) => void) => () => void;
+  };
   readonly saves: {
     /** Cria um snapshot da pasta de saves de um jogo. */
     readonly create: (gameKey: string, savePath: string, label: string) => Promise<SourceOperationResult>;

@@ -42,6 +42,7 @@ import { registerFamilyIpc } from './family-ipc.js';
 import { registerPluginsIpc } from './plugins-ipc.js';
 import { SessionWatcher, type WatchTarget } from './session-watch.js';
 import { SaveWatcher, watchedGames } from './save-watch.js';
+import { registerWatchIpc } from './watch-ipc.js';
 import { autoSaveLabel } from '@nexora/core';
 import { ensureBuiltinPlugin, openPluginsStore, type PluginsStore } from './plugins-state.js';
 import type { AppInfoView } from '../shared/preload-api.js';
@@ -146,8 +147,12 @@ function bootstrap(): void {
         const emCurso = { title: target.title, startedAt: new Date().toISOString() };
         setCurrentGame(emCurso);
         setWidgetSession(emCurso);
+        // O renderer fica a saber: o painel de sessão e a presença dos amigos
+        // acompanham o jogo — mesmo quando foi o cliente da loja a abri-lo.
+        mainWindow?.webContents.send('watch:changed', target.gameId);
       },
       onEnd: (target, seconds) => {
+        mainWindow?.webContents.send('watch:changed', '');
         biblioteca?.addPlayedSeconds(target.gameId, seconds, new Date().toISOString());
       },
     },
@@ -169,6 +174,7 @@ function bootstrap(): void {
   );
   vigilancia.start();
   observador.start();
+  registerWatchIpc(observador);
 
   // Plugins: o registo dos plugin ativos, no disco do utilizador. O plugin
   // de origem é instalado no primeiro arranque — e daí em diante o utilizador

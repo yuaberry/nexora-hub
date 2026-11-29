@@ -4,6 +4,7 @@ import { useLibrary, useRunner } from '../state/desktop.js';
 import { formatPlayTime } from '../lib/format.js';
 import { accessToken } from '../lib/api.js';
 import { GameShelf } from '../components/GameShelf.js';
+import { GameImage } from '../components/GameImage.js';
 import { coverUrl } from '../lib/media.js';
 import type { DesktopGameView, LaunchResultView } from '../../shared/preload-api.js';
 
@@ -105,25 +106,36 @@ export function HomePage({
       ) : null}
 
       {featured !== null ? (
-        <section
-          className="hub-featured"
-          style={coverUrl(featured.cover) === null ? undefined : { backgroundImage: `url("${coverUrl(featured.cover)}")` }}
-        >
-          <span className="hub-featured__label">{t('home.featured')}</span>
-          <strong className="hub-featured__title">{featured.title}</strong>
-          <p className="hub-featured__desc">
-            {t('home.featured.subtitle')} · {formatPlayTime(featured.totalSeconds, locale, t)}
-          </p>
-          <div className="hub-row">
-            <Button
-              variant="primary"
-              onClick={() => {
-                void onPlayFeatured(featured, runner, setMessage, t);
-              }}
-            >
-              {t('common.action.play')}
-            </Button>
-            <Button onClick={() => onOpenGame(featured.externalKey)}>{t('details.title')}</Button>
+        <section className="hub-featured">
+          <div className="hub-featured__main">
+            <span className="hub-featured__label">{t('home.featured')}</span>
+            <strong className="hub-featured__title">{featured.title}</strong>
+            <p className="hub-featured__desc">
+              {t('home.featured.subtitle')} · {formatPlayTime(featured.totalSeconds, locale, t)}
+            </p>
+            <div className="hub-row">
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void onPlayFeatured(featured, runner, setMessage, t);
+                }}
+              >
+                {t('common.action.play')}
+              </Button>
+              <Button onClick={() => onOpenGame(featured.externalKey)}>{t('details.title')}</Button>
+            </div>
+          </div>
+          {/* A arte do jogo, à direita: um logo esticado para cobrir o fundo
+              seria uma imagem desfocada — por isso a arte tem o seu painel, em
+              `contain`, como nas páginas das lojas. Sem capa, o painel fica
+              com as iniciais (nunca uma moldura vazia). */}
+          <div className="hub-featured__art">
+            <GameImage
+              src={coverUrl(featured.cover)}
+              fit="contain"
+              alt=""
+              fallback={<span aria-hidden="true">{featured.title.slice(0, 1).toUpperCase()}</span>}
+            />
           </div>
         </section>
       ) : null}

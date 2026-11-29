@@ -9,7 +9,7 @@
  */
 
 import { existsSync, readdirSync, type Dirent } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { LocalLibrary } from './db.js';
 import { externalKeyFor, isExecutableName, prettyFolderName } from './naming.js';
 import { detectExecutable, type ExecutableCandidate } from './scan.js';
@@ -70,7 +70,11 @@ export function scanForExecutables(
           continue;
         }
         if (entry.isFile() && isExecutableName(entry.name)) {
-          found.push({ path: full, name: entry.name });
+          // A profundida via com o candidato: um executável numa subpasta
+          // (`…/system32/discord/bridge.exe`) é raro o do jogo, e quem
+          // escolhe precisa de a saber. A raiz da instalação é profundidade 0.
+          const depthRelative = full.slice(installPath.length).split(sep).length - 2;
+          found.push({ path: full, name: entry.name, depth: Math.max(0, depthRelative) });
         }
       } catch {
         // entrada ilegível é ignorada — a procura continua

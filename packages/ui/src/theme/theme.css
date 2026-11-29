@@ -41,10 +41,91 @@
   --paper-line-width: 1px;
   --paper-scale: 1;
   --paper-motion: 160ms ease;
+
+  /* ---- Tipografia ----------------------------------------------------
+     Uma escala declarada, não tamanhos soltos. A fonte do sistema primeiro
+     (arranca instantaneamente, sem descarregar nada), com a métrica das
+     interfaces modernas: títulos apertados, corpo arejado, números alinhados
+     para o tempo jogado e as estatísticas. */
+  --paper-font-sans:
+    'Inter', 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system,
+    'Ubuntu', 'Cantarell', 'Noto Sans', 'Helvetica Neue', Arial, sans-serif;
+  --paper-font-mono:
+    'JetBrains Mono', 'SF Mono', 'Cascadia Mono', 'Roboto Mono', ui-monospace,
+    'Menlo', 'Consolas', monospace;
+  /* Escala (1.25 — a razão clássica das interfaces de produto). */
+  --paper-text-xs: 0.75rem;
+  --paper-text-sm: 0.8125rem;
+  --paper-text-md: 0.9375rem;
+  --paper-text-lg: 1.0625rem;
+  --paper-text-xl: 1.375rem;
+  --paper-text-2xl: 1.75rem;
+  --paper-text-3xl: 2.25rem;
+  /* Alturas de linha: títulos apertados, texto corrido arejado. */
+  --paper-leading-tight: 1.15;
+  --paper-leading-snug: 1.3;
+  --paper-leading-normal: 1.55;
+  /* Micro-rótulos (DESTAQUE, CAPACIDADES) — maiúsculas com respiro. */
+  --paper-tracking-caps: 0.14em;
+  --paper-tracking-tight: -0.015em;
 }
 
 html {
+  font-family: var(--paper-font-sans);
   font-size: calc(16px * var(--paper-scale, 1));
+  /* Suavização: em LCD, o cinzento claro do antialias pesa. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-size: var(--paper-text-md);
+  line-height: var(--paper-leading-normal);
+  letter-spacing: -0.003em;
+}
+
+/* Títulos: a mesma família, mais peso e mais apertada — a hierarquia vem do
+   tamanho e do peso, não de uma família diferente. */
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: var(--paper-tracking-tight);
+  line-height: var(--paper-leading-tight);
+}
+
+/* Números (tempo jogado, preços, percentagens) alinhados por coluna. */
+table, .nx-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A selecção usa o acento: um detalhe pequeno que diz "aplicativo". */
+::selection {
+  background: color-mix(in srgb, var(--paper-accent) 34%, transparent);
+  color: var(--paper-ink-strong);
+}
+
+/* Barra de deslocamento fina, que só aparece quando é precisa. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--paper-line) 88%, transparent) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 99px;
+  background-clip: content-box;
+  background-color: color-mix(in srgb, var(--paper-ink-muted) 42%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--paper-ink-muted) 68%, transparent);
+}
+::-webkit-scrollbar-corner,
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* Tema escuro — `surface-deepest` é o fundo mais fundo. */
@@ -233,14 +314,24 @@ body {
   background: var(--paper-surface-raised);
   color: var(--paper-ink-strong);
   font: inherit;
+  font-size: var(--paper-text-sm);
   font-weight: 600;
+  letter-spacing: 0.005em;
   cursor: pointer;
   transition: background var(--paper-motion), border-color var(--paper-motion),
-    transform var(--paper-motion);
+    transform var(--paper-motion), box-shadow var(--paper-motion);
 }
 
 .nx-button:hover:not(:disabled) {
   background: var(--paper-accent-soft);
+  border-color: color-mix(in srgb, var(--paper-accent) 45%, var(--paper-line));
+}
+
+/* O foco é sempre visível — por rato que seja, quem usa o teclado precisa de
+   ver onde está. */
+.nx-button:focus-visible {
+  outline: none;
+  box-shadow: var(--paper-glow);
 }
 
 .nx-button:active:not(:disabled) {
@@ -256,6 +347,7 @@ body {
   background: var(--paper-accent);
   border-color: var(--paper-accent);
   color: var(--paper-accent-ink);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--paper-accent) 35%, transparent);
 }
 
 .nx-button--primary:hover:not(:disabled) {
@@ -277,10 +369,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--paper-space-3);
-  padding: var(--paper-space-4);
+  padding: var(--paper-space-6);
   border: var(--paper-line-width) solid var(--paper-line);
   border-radius: var(--paper-radius-lg);
   background: var(--paper-surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--paper-surface-deepest) 22%, transparent);
   min-width: 0;
 }
 
@@ -341,6 +434,16 @@ body {
   background: var(--paper-surface-raised);
   color: var(--paper-ink-strong);
   font: inherit;
+  transition: border-color var(--paper-motion), box-shadow var(--paper-motion);
+}
+
+/* O campo focado acende — a fronteira entre "campo" e "campo activo" tem de
+   ser vista sem ter de adivinhar. */
+.nx-input:focus,
+.nx-select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--paper-accent) 60%, var(--paper-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--paper-accent) 16%, transparent);
 }
 
 .nx-input::placeholder {
@@ -350,10 +453,10 @@ body {
 .nx-label {
   display: block;
   color: var(--paper-ink-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--paper-text-xs);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--paper-tracking-caps);
 }
 
 .nx-row {
@@ -383,14 +486,17 @@ body {
 .nx-title {
   margin: 0;
   color: var(--paper-ink-strong);
-  font-size: 1.5rem;
+  font-size: var(--paper-text-2xl);
   font-weight: 700;
+  letter-spacing: var(--paper-tracking-tight);
+  line-height: var(--paper-leading-tight);
 }
 
 .nx-subtitle {
   margin: 0;
   color: var(--paper-ink-muted);
-  font-size: 0.95rem;
+  font-size: var(--paper-text-sm);
+  line-height: var(--paper-leading-snug);
 }
 
 .nx-empty {

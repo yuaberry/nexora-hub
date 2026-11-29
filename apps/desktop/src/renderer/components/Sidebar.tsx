@@ -9,6 +9,51 @@ import { apiRequest } from '../lib/api.js';
 import { GameImage } from './GameImage.js';
 
 /**
+ * Ícones das secções — traço próprio (1.6), sem emoji e sem dependências.
+ *
+ * A escolha é deliberada: um emoji depende da fonte do sistema (no Linux pode
+ * sair a cores), e um conjunto de ícones inteiro seria peso para dezoito
+ * entradas. Aqui cada ícone é um caminho pequeno, desenhado para ler a
+ * 1.25rem e herdar a cor do item.
+ */
+const ICONS: Record<string, string> = {
+  home: 'M3 10.5 12 3l9 7.5M5.5 9.5V20h13V9.5',
+  library: 'M4 5h16v14H4zM4 9h16M9 5v14',
+  downloads: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  settings:
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.09a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z',
+  store: 'M3 9h18l-1.5 11h-15zM8 9V6a4 4 0 0 1 8 0v3',
+  stats: 'M4 20V10M10 20V4M16 20v-7M2 20h20',
+  family: 'M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 20v-1a4 4 0 0 0-3-3.87M16 4.13a4 4 0 0 1 0 7.75',
+  friends: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  clans: 'M12 2 3 7v13h18V7zM9 21V10h6v11',
+  events: 'M12 3 3 8l9 5 9-5-9-5zM3 14l9 5 9-5',
+  diagnostics: 'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  remotePlay: 'M2 8.5A2.5 2.5 0 0 1 4.5 6h15A2.5 2.5 0 0 1 22 8.5v7A2.5 2.5 0 0 1 19.5 18H4.5A2.5 2.5 0 0 1 2 15.5zM8 21h8M12 18v3',
+  optimizer: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  chat: 'M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.2a8.4 8.4 0 0 1-.9-3.8A8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z',
+  achievements: 'M12 2 3 7v6c0 5 3.8 9.7 9 11 5.2-1.3 9-6 9-11V7zM9 12l2 2 4-4',
+  benchmark: 'M12 20a8 8 0 1 1 8-8M12 12l4-4',
+  plugins: 'M14 7V4h-4v3M4 7h16v13H4zM4 12h16',
+  account: 'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 14c-5 0-8 2.7-8 6v1h16v-1c0-3.3-3-6-8-6z',
+};
+
+/** Um ícone de secção (traço fino, herda a cor do item). */
+function SidebarIcon({ name }: { readonly name: string }): ReactNode {
+  const path = ICONS[name];
+  if (path === undefined) {
+    return null;
+  }
+  return (
+    <span className="hub-sidebar__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <path d={path} />
+      </svg>
+    </span>
+  );
+}
+
+/**
  * Barra lateral do launcher — marca, navegação, biblioteca e estado.
  *
  * A biblioteca fica **ao alcance de um clique**: a lista filtra enquanto se
@@ -99,25 +144,25 @@ export function Sidebar({
     return games.filter((game) => game.title.toLowerCase().includes(needle));
   }, [games, filter]);
 
-  const items: readonly { readonly id: 'home' | 'library' | 'downloads' | 'settings' | 'store' | 'stats' | 'family' | 'friends' | 'clans' | 'events' | 'diagnostics' | 'remotePlay' | 'optimizer' | 'chat' | 'achievements' | 'benchmark' | 'account' | 'plugins'; readonly label: string }[] = [
-    { id: 'home', label: t('nav.home') },
-    { id: 'library', label: t('nav.library') },
-    { id: 'downloads', label: t('nav.downloads') },
-    { id: 'settings', label: t('nav.settings') },
-    { id: 'store', label: t('nav.store') },
-    { id: 'stats', label: t('nav.stats') },
-    { id: 'family', label: t('nav.family') },
-    { id: 'friends', label: t('nav.friends') },
-    { id: 'clans', label: t('nav.clans') },
-    { id: 'events', label: t('nav.events') },
-    { id: 'diagnostics', label: t('nav.diagnostics') },
-    { id: 'remotePlay', label: t('nav.remotePlay') },
-    { id: 'optimizer', label: t('nav.optimizer') },
-    { id: 'chat', label: t('nav.chat') },
-    { id: 'achievements', label: t('nav.achievements') },
-    { id: 'benchmark', label: t('nav.benchmark') },
-    { id: 'plugins', label: t('nav.plugins') },
-    { id: 'account', label: user === null ? t('auth.login') : t('auth.account') },
+  const items: readonly { readonly id: 'home' | 'library' | 'downloads' | 'settings' | 'store' | 'stats' | 'family' | 'friends' | 'clans' | 'events' | 'diagnostics' | 'remotePlay' | 'optimizer' | 'chat' | 'achievements' | 'benchmark' | 'account' | 'plugins'; readonly label: string; readonly icon: string }[] = [
+    { id: 'home', icon: 'home', label: t('nav.home') },
+    { id: 'library', icon: 'library', label: t('nav.library') },
+    { id: 'downloads', icon: 'downloads', label: t('nav.downloads') },
+    { id: 'settings', icon: 'settings', label: t('nav.settings') },
+    { id: 'store', icon: 'store', label: t('nav.store') },
+    { id: 'stats', icon: 'stats', label: t('nav.stats') },
+    { id: 'family', icon: 'family', label: t('nav.family') },
+    { id: 'friends', icon: 'friends', label: t('nav.friends') },
+    { id: 'clans', icon: 'clans', label: t('nav.clans') },
+    { id: 'events', icon: 'events', label: t('nav.events') },
+    { id: 'diagnostics', icon: 'diagnostics', label: t('nav.diagnostics') },
+    { id: 'remotePlay', icon: 'remotePlay', label: t('nav.remotePlay') },
+    { id: 'optimizer', icon: 'optimizer', label: t('nav.optimizer') },
+    { id: 'chat', icon: 'chat', label: t('nav.chat') },
+    { id: 'achievements', icon: 'achievements', label: t('nav.achievements') },
+    { id: 'benchmark', icon: 'benchmark', label: t('nav.benchmark') },
+    { id: 'plugins', icon: 'plugins', label: t('nav.plugins') },
+    { id: 'account', label: user === null ? t('auth.login') : t('auth.account'), icon: 'account' },
   ];
 
   return (
@@ -138,6 +183,7 @@ export function Sidebar({
               onNavigate(item.id);
             }}
           >
+            <SidebarIcon name={item.icon} />
             {item.label}
           </button>
         ))}

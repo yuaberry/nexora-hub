@@ -106,6 +106,38 @@ const NON_GAME_EXECUTABLES: readonly RegExp[] = [
   /^updater?\./i,
   /^patching/i,
   /^activation/i,
+  // Pontes de chat e lançadores de terceiros que vivem **dentro** da pasta do
+  // jogo: o Discord escreve `bridge.exe` em `system32`, e a Ubisoft o seu
+  // `upc.exe` dentro das pastas de outros programas. A prova real apanhou
+  // ambos a serem escolhidos como "o executável do jogo" — e o jogador
+  // carregava em Jogar e nada acontecia.
+  /^bridge/i,
+  /^upc/i,
+  /^gameoverlayrenderer/i,
+  /^steamerrorreporter/i,
+  // Binários do próprio sistema Windows: vivem em qualquer prefixo Wine e não
+  // são jogos. Uma pasta sem executável de jogo nenhum devolve `null` — a
+  // importação recusa-a com motivo em vez de criar uma entrada que não joga.
+  /^rundll(32)?\./i,
+  // Componentes do Windows que vivem nos prefixos Wine: nunca são o jogo que
+  // o utilizador importou (a prova real apanhou `wmplayer.exe` e
+  // `iexplore.exe` a serem escolhidos para uma pasta que é uma loja).
+  /^wmplayer\./i,
+  /^iexplore\./i,
+  /^iexplorer\./i,
+  /^explorer\./i,
+  /^winhlp32\./i,
+  /^mspaint\./i,
+  /^write\./i,
+  /^sndvol32\./i,
+  /^cmd\./i,
+  /^conhost\./i,
+  /^notepad\./i,
+  /^regedit\./i,
+  /^taskmgr\./i,
+  /^winver\./i,
+  /^msinfo32\./i,
+  /^systray\./i,
 ];
 
 /** `true` quando o nome pertence à lista de não-jogos. */

@@ -144,3 +144,24 @@ describe('externalKeyFor', () => {
     }
   });
 });
+
+describe('o executável enterrado não é o jogo', () => {
+  it('penaliza a profundidade: a raiz ganha à subpasta', () => {
+    const raiz = { path: '/jogo/REPO.exe', name: 'REPO.exe', depth: 0 };
+    const ponte = {
+      path: '/jogo/drive_c/windows/system32/discord/bridge.exe',
+      name: 'bridge.exe',
+      depth: 5,
+    };
+    const escolhido = detectExecutable([raiz, ponte], 'Jogo');
+    expect(escolhido?.path).toBe('/jogo/REPO.exe');
+  });
+
+  it('uma ponte de chat nunca é o executável', () => {
+    // Caso real desta máquina: a pasta do jogo trazia o `bridge.exe` do
+    // Discord dentro de `system32` — e o launcher arrancava-o em vez do jogo.
+    expect(isNonGameExecutable('bridge.exe')).toBe(true);
+    expect(isNonGameExecutable('upc.exe')).toBe(true);
+    expect(isNonGameExecutable('REPO.exe')).toBe(false);
+  });
+});

@@ -7,7 +7,7 @@
 **Linux · Windows** · Desktop nativo (Electron) + API + Web
 
 [![Versão](https://img.shields.io/badge/versão-0.5.0-7c5cff)](https://github.com/yuaberry/nexora-hub/releases)
-[![Testes](https://img.shields.io/badge/testes-867%20verdes-2ea44f)](#qualidade)
+[![Testes](https://img.shields.io/badge/testes-870%20verdes-2ea44f)](#qualidade)
 [![TypeScript](https://img.shields.io/badge/TypeScript-estrito%20sem%20any-3178c6)](https://www.typescriptlang.org/)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-0078d6)](#instalação)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-todos%20os%20direitos%20reservados-8b8b8b)](#licença)
@@ -96,6 +96,17 @@ código de saída, tempo gravado).
   novos, todos diferentes); a capa que escolheste **nunca** é mexida
 - **Personalizável** — escolhe outra entre as imagens da Steam ou um ficheiro
   teu, e volta à automática quando quiseres
+
+### ◆ Design
+- **Tipografia com escala** — uma razão declarada (1.25), títulos apertados,
+  corpo arejado e números alinhados por coluna (o tempo jogado não salta)
+- **Herói com arte** — o jogo em destaque mostra a sua arte num painel
+  próprio (em `contain`: um logo nunca é esticado), com o título em escala de
+  exibição
+- **Navegação com ícones** — dezoito secções, cada uma com o seu ícone de
+  traço próprio, e o estado activo marcado com acento
+- **Campos e botões com foco visto** — o campo activo acende, o botão tem
+  sombra, e a barra de deslocação é fina e só aparece quando é precisa
 
 ### ▶️ Arranque correcto dos jogos
 - **Placa sem Vulkan 1.3? O jogo corre na mesma** — o launcher detecta a

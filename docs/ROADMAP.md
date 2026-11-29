@@ -2004,3 +2004,45 @@ O estado do cliente da Steam **nesta máquina**: foi arrancado por um
 contornador de licenças (SLSsteam), que o deixa sem janela gerida e a ignorar
 os pedidos de arranque. A reparação é do lado do cliente — reiniciar o Steam
 normalmente (ou reiniciar a máquina, o que também carrega o módulo da NVIDIA).
+
+## Fase 21 — Design de produto (2026-11-29)
+
+### Entregue
+
+- [x] **Tipografia com escala** (`theme.css`) — família de interface, escala
+      1.25 em passos declarados, alturas de linha por papel (títulos
+      apertados, corpo arejado), micro-rótulos maiúsculos com respiro e
+      `tabular-nums` para os números. O `html` ganha suavização.
+- [x] **Herói com arte** (`HubomePage` + CSS) — o destaque passa a duas
+      colunas: a informação e as acções à esquerda, a arte do jogo num painel
+      próprio à direita, em `contain` (um logo esticado seria uma imagem
+      desfocada). Sem capa, o painel fica com as iniciais.
+- [x] **Navegação com ícones** (`Sidebar.tsx` + CSS) — dezoito ícones de
+      traço próprio (1.6), sem emoji nem dependências; o item activo ganha
+      acento e uma barra à esquerda; o parar do rato levanta 2px.
+- [x] **Marca** — o NX passa a quadrado arredondado com gradiente e sombra.
+- [x] **Componentes base** — botão com foco visto e sombra no primário, campo
+      que acende ao focar, cartão com elevação suave, barra de deslocação
+      fina e selecção com acento.
+
+### Bugs encontrados e corrigidos
+
+- [x] **O executável errado** — a importação escolhia `bridge.exe` (a ponte
+      do Discord), `upc.exe` (o lançador da Ubisoft), `rundll.exe` e
+      `winhelp.exe` como "o executável do jogo". Duas correcções: a lista de
+      não-jogos passou a conhecer pontes de chat, lançadores de terceiros,
+      binários do sistema e componentes do Windows; e o candidato sabe a sua
+      **profundidade** — um executável enterrado em subpastas perde, e um
+      caminho dentro de `windows/` nunca é o jogo.
+- [x] **As entradas que não eram jogos** — com o detector corrigido, a pasta
+      do League of Legends (só infra-estrutura) e a do modpack (pasta
+      desaparecida) ficaram sem executável de jogo; a primeira foi removida
+      pelo mesmo caminho que a interface usa.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **870 testes verdes** (mais 2 da profundidade);
+- app real (Electron 42) com a biblioteca do utilizador: herói com a arte do
+  R.E.P.O. em painel próprio, navegação com ícones e estado activo, e a
+  biblioteca sem a entrada do League of Legends (que abria a ponte do Discord
+  em vez do jogo).

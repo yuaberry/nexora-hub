@@ -15,6 +15,15 @@ export interface ExecutableCandidate {
   readonly path: string;
   /** Nome do ficheiro. */
   readonly name: string;
+  /**
+   * Profundidade dentro da pasta instalada (0 = na raiz).
+   *
+   * O executável do jogo vive na raiz; o que está enterrado em
+   * `system32/discord/` é infra-estrutura de outro programa. Quem escolhe
+   * penaliza a profundidade — a prova real apanhou launchers de terceiros a
+   * serem escolhidos como "o jogo".
+   */
+  readonly depth?: number;
 }
 
 /** Um candidato pontuado (para explicar a decisão nos testes). */
@@ -30,6 +39,10 @@ const SCORES = {
   shellScript: 5,
   appImage: 4,
   nonGame: -100,
+  /** Cada nível de subpasta custa 3 — uma subpasta é sinal de infra-estrutura. */
+  depthPenalty: 3,
+  /** Um binário dentro do Windows/Wine nunca é o jogo. */
+  systemBinary: -100,
   commonGameName: 3,
   /** Bónus do candidato que combina com o nome da pasta. */
   folderMatch: 25,
@@ -68,6 +81,18 @@ export function scoreExecutable(
     score += SCORES.nonGame;
   }
 
+  // Um executável enterrado em subpastas perde: o jogo está na raiz.
+  const depth = Math.max(0, candidate.depth ?? 0);
+  score -= depth * SCORES.depthPenalty;
+
+  // Um binário de sistema do Windows/Wine (`…/windows/system32/`) nunca é o
+  // executável do jogo. A prova real: uma pasta de prefixo Wine com launchers
+  // de terceiros fazia o launcher escolher `bridge.exe`, `upc.exe` e
+  // `rundll.exe` — e o jogador carregava em Jogar e não acontecia nada.
+  if (isSystemBinaryPath(candidate.path)) {
+    score += SCORES.systemBinary;
+  }
+
   // Um nome mais longo costuma ser o do jogo (não `run`, não `start`), mas o
   // bónus é fraco: nunca decide sozinho contra um instalador penalizado.
   if (name.length > minNameLength) {
@@ -81,6 +106,18 @@ export function scoreExecutable(
   }
 
   return score;
+}
+
+/**
+ * `true` quando o caminho é infra-estrutura do Windows/Wine.
+ *
+ * Os binários do sistema vivem em `windows/`, `system32/` e `syswow64/` —
+ * dentro de qualquer prefixo. Um jogo corre da sua própria pasta (a raiz da
+ * instalação ou `drive_c/Program Files/…`), nunca de lá.
+ */
+export function isSystemBinaryPath(path: string): boolean {
+  const normalizado = path.replace(/\\/g, '/').toLowerCase();
+  return normalizado.includes('/windows/');
 }
 
 /**

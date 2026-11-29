@@ -2080,7 +2080,12 @@ normalmente (ou reiniciar a máquina, o que também carrega o módulo da NVIDIA)
 - **o bug que esta fase corrige**: o snapshot do R.E.P.O. era feito da pasta
   de **instalação** inteira (2,1 GB). Com a pasta certa: **40 498 bytes**,
   com revisão `#1` e checksum `b092f2c7…`;
-- a nuvem (enviar/restaurar com a conta) passa a usar a mesma pasta.
+- a nuvem, rodada completa com conta nova: envio do snapshot de 40 498 bytes
+  (`ok`, revisão 1), os dois lados **`in-sync`**, e o **restauro em 716 ms**
+  com o snapshot de segurança também com 40 498 bytes — contra os 84 s e os
+  2,2 GB da rodada anterior (o build que ainda usava a pasta de instalação);
+- o lixo deixado por esses restauros antigos (dois snapshots de 2,2 GB) foi
+  removido pelo caminho da própria app.
 
 ### Fora do escopo desta fase (deliberadamente)
 

@@ -155,6 +155,10 @@ const api: DesktopApi = {
     list: (gameKey) => ipcRenderer.invoke('saves:list', gameKey) as Promise<readonly SaveSnapshotView[]>,
     restore: (snapshotId, savePath) => ipcRenderer.invoke('saves:restore', snapshotId, savePath) as Promise<SourceOperationResult>,
     remove: (gameKey, snapshotId) => ipcRenderer.invoke('saves:remove', gameKey, snapshotId) as Promise<boolean>,
+    // A pasta de saves: a configurada ou a detectada (com as candidatas).
+    folder: (gameKey) => ipcRenderer.invoke('saves:folder', gameKey) as Promise<{ readonly ok: boolean; readonly savePath: string | null; readonly candidates: readonly string[] }>,
+    setFolder: (gameKey, savePath) => ipcRenderer.invoke('saves:setFolder', gameKey, savePath) as Promise<{ readonly ok: boolean }>,
+    pickFolder: () => ipcRenderer.invoke('saves:pickFolder') as Promise<{ readonly ok: boolean; readonly path?: string }>,
     cloudStatus: (gameKey, token) => ipcRenderer.invoke('saves:cloudStatus', gameKey, token) as Promise<{ readonly ok: boolean; readonly local?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[]; readonly remote?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[]; readonly decision?: string; readonly message?: string }>,
     cloudUpload: (gameKey, snapshotId, token) => ipcRenderer.invoke('saves:cloudUpload', gameKey, snapshotId, token) as Promise<{ readonly ok: boolean; readonly revision?: number; readonly message?: string }>,
     cloudRestore: (gameKey, cloudId, token) => ipcRenderer.invoke('saves:cloudRestore', gameKey, cloudId, token) as Promise<{ readonly ok: boolean; readonly revision?: number; readonly message?: string }>,

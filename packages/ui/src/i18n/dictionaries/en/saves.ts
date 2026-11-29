@@ -2,6 +2,8 @@
 export const saves = {
   'saves.title': 'Game saves',
   'saves.subtitle': 'Versioned snapshots on your computer. A save cannot be lost.',
+  'saves.chooseFolder': 'Choose folder',
+  'saves.notFound': 'No save folder found. These were the candidates:',
   'saves.folder': 'Save folder',
   'saves.noFolder': 'Game not installed (no save folder)',
   'saves.create': 'Create snapshot',

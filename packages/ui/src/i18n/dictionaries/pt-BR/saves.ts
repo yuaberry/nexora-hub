@@ -2,6 +2,8 @@
 export const saves = {
   'saves.title': 'Saves do jogo',
   'saves.subtitle': 'Snapshots versionados no seu computador. Um save não se pode perder.',
+  'saves.chooseFolder': 'Escolher pasta',
+  'saves.notFound': 'Não encontrei uma pasta de saves. Estas eram as candidatas:',
   'saves.folder': 'Pasta de saves',
   'saves.noFolder': 'Jogo não instalado (sem pasta de saves)',
   'saves.create': 'Criar snapshot',

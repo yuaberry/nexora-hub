@@ -1072,6 +1072,20 @@ export interface DesktopApi {
     readonly restore: (snapshotId: string, savePath: string) => Promise<SourceOperationResult>;
     readonly remove: (gameKey: string, snapshotId: string) => Promise<boolean>;
     /**
+     * A pasta de saves do jogo — a configurada ou a detectada.
+     *
+     * As candidatas vêm na resposta para a interface poder explicar o que
+     * procurou; `savePath` é `null` quando nenhuma existe (e quem joga
+     * escolhe à mão).
+     */
+    readonly folder: (gameKey: string) => Promise<{
+      readonly ok: boolean;
+      readonly savePath: string | null;
+      readonly candidates: readonly string[];
+    }>;
+    readonly setFolder: (gameKey: string, savePath: string) => Promise<{ readonly ok: boolean }>;
+    readonly pickFolder: () => Promise<{ readonly ok: boolean; readonly path?: string }>;
+    /**
      * Saves na nuvem — o progresso guardado com a conta.
      *
      * `cloudStatus` devolve as versões dos dois lados e a decisão de

@@ -93,7 +93,10 @@ export function registerSaveCloudIpc(
     if (entry === null || entry.installPath === null) {
       return { ok: false, message: 'Jogo não encontrado.' };
     }
-    const restored = await restoreFromCloud(saves, apiBaseUrl, token, gameKey, cloudId, entry.installPath);
+    // Restaurar para a pasta de saves **do jogo** (a detectada ou a
+    // escolhida), nunca para a pasta de instalação inteira.
+    const pasta = entry.savePath ?? entry.installPath;
+    const restored = await restoreFromCloud(saves, apiBaseUrl, token, gameKey, cloudId, pasta);
     return restored.ok
       ? { ok: true, revision: restored.value }
       : { ok: false, message: restored.reason };

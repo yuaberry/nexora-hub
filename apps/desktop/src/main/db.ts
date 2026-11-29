@@ -30,6 +30,14 @@ export interface LocalGameRecord {
   readonly executablePath: string | null;
   /** Appid da Steam, quando o jogo veio de um manifesto da loja. */
   readonly steamAppId: string | null;
+  /**
+   * A pasta de saves configurada (ou detectada) do jogo.
+   *
+   * `null` até ser detectada ou escolhida. Arquivar a pasta de instalação
+   * inteira em vez desta era o bug dos snapshots: 2,1 GB em vez dos
+   * megabytes do progresso.
+   */
+  readonly savePath: string | null;
   readonly tags: readonly string[];
   readonly adult: boolean;
   readonly favorite: boolean;
@@ -48,6 +56,8 @@ export interface UpsertLocalGameInput {
   readonly executablePath?: string | null;
   /** Appid da Steam (manifesto da loja); mantém-se quando não é dado. */
   readonly steamAppId?: string | null;
+  /** A pasta de saves do jogo; mantém-se quando não é dada (nunca apaga). */
+  readonly savePath?: string | null;
   readonly tags?: readonly string[];
   readonly adult?: boolean;
 }
@@ -70,6 +80,7 @@ export class LocalLibrary {
         install_path text,
         executable_path text,
         steam_app_id text,
+        save_path text,
         tags text not null default '[]',
         adult integer not null default 0,
         favorite integer not null default 0,
@@ -96,6 +107,13 @@ export class LocalLibrary {
     }
     try {
       this.db.exec('alter table games add column description text;');
+    } catch {
+      // a coluna já existe — nada a fazer
+    }
+    // A pasta de saves configurada (ou detectada) do jogo. Uma base antiga
+    // fica sem ela: a interface detecta na primeira vez que o jogo abre.
+    try {
+      this.db.exec('alter table games add column save_path text;');
     } catch {
       // a coluna já existe — nada a fazer
     }
@@ -168,6 +186,7 @@ export class LocalLibrary {
         install_path text,
         executable_path text,
         steam_app_id text,
+        save_path text,
         tags text not null default '[]',
         adult integer not null default 0,
         favorite integer not null default 0,
@@ -176,11 +195,28 @@ export class LocalLibrary {
         created_at text not null,
         updated_at text not null
       );
-      insert into games_migrated (id, external_key, title, cover, cover_chosen, description, install_path, executable_path, steam_app_id, tags, adult, favorite, last_played_at, total_seconds, created_at, updated_at)
-        select id, external_key, title, cover, cover_chosen, null as description, install_path, executable_path, steam_app_id, tags, adult, favorite, last_played_at, total_seconds, created_at, updated_at from games;
+      insert into games_migrated (id, external_key, title, cover, cover_chosen, description, install_path, executable_path, steam_app_id, save_path, tags, adult, favorite, last_played_at, total_seconds, created_at, updated_at)
+        select id, external_key, title, cover, cover_chosen, null as description, install_path, executable_path, steam_app_id, null as save_path, tags, adult, favorite, last_played_at, total_seconds, created_at, updated_at from games;
       drop table games;
       alter table games_migrated rename to games;
     `);
+  }
+
+  /**
+   * Define a pasta de saves do jogo.
+   *
+   * Um caminho escolhido pelo utilizador nunca é substituído pela detecção:
+   * a coluna gravada é a da escolha, e o jogo passa a arquivar essa pasta.
+   */
+  setSavePath(externalKey: string, savePath: string | null): LocalGameRecord | null {
+    const actual = this.byExternalKey(externalKey);
+    if (actual === null) {
+      return null;
+    }
+    this.db
+      .prepare('update games set save_path = ?, updated_at = ? where external_key = ?')
+      .run(savePath, new Date().toISOString(), externalKey);
+    return this.byExternalKey(externalKey);
   }
 
   /** Cria ou actualiza uma entrada (sincronizar duas vezes não duplica). */
@@ -195,14 +231,15 @@ export class LocalLibrary {
         // novo que vem vazio **nunca** apaga um caminho real — uma entrada de
         // catálogo encontrada depois da importação não pode deixar o jogo
         // instalado sem pasta.
-        `insert into games (external_key, title, cover, install_path, executable_path, steam_app_id, tags, adult, created_at, updated_at)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `insert into games (external_key, title, cover, install_path, executable_path, steam_app_id, save_path, tags, adult, created_at, updated_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          on conflict(external_key) do update set
            title = excluded.title,
            cover = case when games.cover_chosen = 1 then games.cover else excluded.cover end,
            install_path = coalesce(excluded.install_path, games.install_path),
            executable_path = coalesce(excluded.executable_path, games.executable_path),
            steam_app_id = coalesce(excluded.steam_app_id, games.steam_app_id),
+           save_path = coalesce(excluded.save_path, games.save_path),
            tags = excluded.tags,
            adult = excluded.adult,
            favorite = favorite,
@@ -217,6 +254,7 @@ export class LocalLibrary {
         input.installPath ?? null,
         input.executablePath ?? null,
         input.steamAppId ?? null,
+        input.savePath ?? null,
         JSON.stringify(input.tags ?? []),
         input.adult === true ? 1 : 0,
         now,
@@ -531,6 +569,7 @@ function toRecord(row: Record<string, unknown>): LocalGameRecord {
     installPath: typeof row['install_path'] === 'string' ? row['install_path'] : null,
     executablePath: typeof row['executable_path'] === 'string' ? row['executable_path'] : null,
     steamAppId: typeof steamAppId === 'string' && steamAppId !== '' ? steamAppId : null,
+    savePath: typeof row['save_path'] === 'string' && row['save_path'] !== '' ? row['save_path'] : null,
     tags: parseTags(row['tags']),
     adult: Number(row['adult']) === 1,
     favorite: Number(row['favorite']) === 1,

@@ -2046,3 +2046,43 @@ normalmente (ou reiniciar a máquina, o que também carrega o módulo da NVIDIA)
   R.E.P.O. em painel próprio, navegação com ícones e estado activo, e a
   biblioteca sem a entrada do League of Legends (que abria a ponte do Discord
   em vez do jogo).
+
+## Fase 22 — A pasta de saves certa (2026-11-29)
+
+### Entregue
+
+- [x] **Domínio** (`packages/core/saves/detect.ts`) — as candidatas a pasta
+      de saves, por ordem: nativa (`~/.local/share/<jogo>`,
+      `~/.config/<jogo>`), Proton (`<prefixo>/pfx/drive_c/users/steamuser/
+      AppData/LocalLow/<publicadora>/<jogo>`, `Roaming`, `Local`, `Saved
+      Games`, `Documents`) e uma pasta `save` ao lado da instalação. Pura e
+      testável sem disco — 7 testes.
+- [x] **A escolha no disco** (`apps/desktop/save-folder.ts`) — a primeira
+      candidata que existe **e tem ficheiros**. Um pasta vazia não é uma
+      pasta de saves. Para o caminho do Unity, a procura desce um nível
+      (`LocalLow/<publicadora>/<jogo>`), porque o nome da pasta nem sempre é
+      o título da loja (`Repo` para o R.E.P.O.).
+- [x] **A pasta fica gravada** (`save_path` na base local, com migração
+      idempotente para bases antigas) e é **configurável**: o selector de
+      pastas do sistema guarda a escolha do utilizador, que a detecção nunca
+      substitui.
+- [x] **A nuvem usa a mesma pasta** — restaurar da conta escreve na pasta de
+      saves do jogo, nunca na pasta de instalação.
+- [x] **A interface diz a pasta** — a SavesCard mostra a pasta, as candidatas
+      quando não há nenhuma, e o botão de escolher.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **877 testes verdes** (mais 7 do domínio);
+- os quatro jogos com prefixo: Hollow Knight → `Team Cherry/Hollow Knight`,
+  R.E.P.O. → `semiwork/Repo`, Silver Pines → `Wych Elm/Silver Pines`, TBH →
+  `TesseractStudio/TaskbarHero`;
+- **o bug que esta fase corrige**: o snapshot do R.E.P.O. era feito da pasta
+  de **instalação** inteira (2,1 GB). Com a pasta certa: **40 498 bytes**,
+  com revisão `#1` e checksum `b092f2c7…`;
+- a nuvem (enviar/restaurar com a conta) passa a usar a mesma pasta.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Copiar o progresso do prefixo antigo para um prefixo novo (mexer em dados do
+jogo sem pedir) e backups automáticos por tempo (a fase seguinte, se pedires).

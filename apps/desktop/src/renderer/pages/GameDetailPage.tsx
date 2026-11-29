@@ -259,10 +259,12 @@ export function GameDetailPage({
 }
 
 /**
- * Saves do jogo — snapshots versionados.
+ * Saves do jogo — snapshots versionados, da pasta **certa**.
  *
- * A pasta de saves é, nesta fase, a pasta de instalação — dita na interface,
- * não escondida: pastas configuráveis por jogo são a fase seguinte.
+ * A pasta de saves é detectada na primeira vez (a ordem está no núcleo: o
+ * prefixo Proton primeiro, depois as pastas nativas) e pode ser escolhida à
+ * mão — a escolha nunca é substituída. Arquivar a pasta de instalação
+ * inteira em vez desta era o bug: 2,1 GB em vez dos megabytes do progresso.
  */
 function SavesCard({
   gameKey,
@@ -275,40 +277,68 @@ function SavesCard({
   readonly onMessage: (message: string) => void;
 }): ReactNode {
   const { t, locale } = useInterface();
+  const api = globalThis.window?.nexora;
   const [snapshots, setSnapshots] = useState<readonly SaveSnapshotView[] | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<readonly string[]>([]);
 
   const reload = useCallback(async () => {
-    const api = globalThis.window?.nexora;
     if (api === undefined) {
       return;
     }
     setSnapshots(await api.saves.list(gameKey));
+  }, [api, gameKey]);
+
+  // A pasta de saves: a detectada (ou a escolhida) — e as candidatas, para a
+  // interface poder explicar o que procurou.
+  useEffect(() => {
+    const cliente = globalThis.window?.nexora;
+    if (cliente === undefined) {
+      return;
+    }
+    void cliente.saves.folder(gameKey).then((result) => {
+      setFolder(result.savePath);
+      setCandidates(result.candidates);
+    });
   }, [gameKey]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  const onCreate = useCallback(async () => {
-    const api = globalThis.window?.nexora;
-    if (api === undefined || savePath === null) {
+  const onPickFolder = useCallback(async () => {
+    const cliente = globalThis.window?.nexora;
+    if (cliente === undefined) {
       return;
     }
-    await api.saves.create(gameKey, savePath, t('saves.defaultLabel'));
+    const escolhida = await cliente.saves.pickFolder();
+    if (!escolhida.ok || escolhida.path === undefined) {
+      return;
+    }
+    await cliente.saves.setFolder(gameKey, escolhida.path);
+    setFolder(escolhida.path);
+  }, [gameKey]);
+
+  const onCreate = useCallback(async () => {
+    const api = globalThis.window?.nexora;
+    if (api === undefined || folder === null) {
+      return;
+    }
+    await api.saves.create(gameKey, folder, t('saves.defaultLabel'));
     onMessage(t('saves.created'));
     await reload();
-  }, [gameKey, savePath, t, onMessage, reload]);
+  }, [gameKey, folder, t, onMessage, reload]);
 
   const onRestore = useCallback(
     async (snapshotId: string) => {
       const api = globalThis.window?.nexora;
-      if (api === undefined || savePath === null) {
+      if (api === undefined || folder === null) {
         return;
       }
-      const result = await api.saves.restore(snapshotId, savePath);
+      const result = await api.saves.restore(snapshotId, folder);
       onMessage(result.ok ? t('saves.restored') : t('saves.restoreFailed'));
     },
-    [savePath, onMessage, t],
+    [folder, onMessage, t],
   );
 
   return (
@@ -317,15 +347,32 @@ function SavesCard({
         <div className="hub-row hub-row--between">
           <strong>{t('saves.title')}</strong>
           <span className="nx-subtitle hub-break">
-            {t('saves.folder')}: {savePath ?? t('saves.noFolder')}
+            {t('saves.folder')}: {folder ?? t('saves.noFolder')}
           </span>
         </div>
 
+        {/* A pasta que o snapshot vai guardar — mostrada, não escondida. */}
         <div className="hub-row">
-          <Button variant="primary" onClick={() => void onCreate()} disabled={savePath === null}>
+          <Button variant="primary" onClick={() => void onCreate()} disabled={folder === null}>
             {t('saves.create')}
           </Button>
+          <Button onClick={() => void onPickFolder()} disabled={savePath === null}>
+            {t('saves.chooseFolder')}
+          </Button>
         </div>
+
+        {folder === null && candidates.length > 0 ? (
+          <div className="nx-stack">
+            <span className="nx-subtitle">{t('saves.notFound')}</span>
+            <ul className="nx-subtitle">
+              {candidates.slice(0, 5).map((candidata) => (
+                <li key={candidata} className="hub-break">
+                  {candidata}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {snapshots === null ? (
           <p className="nx-subtitle">{t('common.loading')}</p>

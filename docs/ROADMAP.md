@@ -2091,3 +2091,40 @@ normalmente (ou reiniciar a máquina, o que também carrega o módulo da NVIDIA)
 
 Copiar o progresso do prefixo antigo para um prefixo novo (mexer em dados do
 jogo sem pedir) e backups automáticos por tempo (a fase seguinte, se pedires).
+
+## Fase 23 — O save aparece sozinho (2026-11-29)
+
+### Entregue
+
+- [x] **Domínio** (`packages/core/saves/watch.ts`) — a decisão pura: a
+      impressão digital da pasta (`caminho|tamanho|data`, ordenada), a
+      comparação, o rótulo automático e os limites declarados (intervalo de
+      4 s, 2 000 ficheiros, 4 níveis) — 8 testes.
+- [x] **A vigia** (`apps/desktop/save-watch.ts`) — corre sozinha: `games()` diz
+      o que vigiar (a biblioteca com as pastas de saves), a primeira passagem
+      só estabelece as linhas de base (um save antigo não é um save novo) e
+      cada mudança arquiva **um** snapshot. A detecção da pasta é feita uma
+      vez e gravada na base local.
+- [x] **A interface ouve** — o evento `saves:autoSaved` chega à SavesCard, que
+      actualiza a lista e mostra *"O jogo salvou — o save apareceu no hub"*.
+- [x] **A pasta por jogo** — a configurada ou a detectada, com a mesma
+      detecção da Fase 22 (nativa, `LocalLow/<publicadora>/<jogo>`,
+      `Roaming`, `Local`, `Saved Games`, `Documents`).
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **887 testes verdes** (mais 8 do domínio e 2 da
+  vigia com pastas reais);
+- provas reais, uma a seguir à outra: o primeiro save na pasta do R.E.P.O.
+  criou o snapshot **"Guardado automático · 16:02"** (40 548 bytes, revisão
+  3) e o evento chegou à interface; o segundo save criou **"Guardado
+  automático · 16:03"** (revisão 4); sem mais saves, a lista ficou **estável**
+  — um save, um snapshot, sem duplicar;
+- os limites: sem pasta de saves resolvida, o jogo não é vigiado (e a
+  interface continua a mostrar o botão manual).
+
+### Fora do escopo desta fase (deliberadamente)
+
+Vigiar pastas fora da biblioteca (o utilizador escolhe o que entra) e
+arquivar saves de jogos cuja pasta não foi resolvida — seria adivinhar onde
+um jogo desconhecido guarda o progresso.

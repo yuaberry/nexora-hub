@@ -41,6 +41,8 @@ import { coverCacheDir } from './cover-cache.js';
 import { registerFamilyIpc } from './family-ipc.js';
 import { registerPluginsIpc } from './plugins-ipc.js';
 import { SessionWatcher, type WatchTarget } from './session-watch.js';
+import { SaveWatcher, watchedGames } from './save-watch.js';
+import { autoSaveLabel } from '@nexora/core';
 import { ensureBuiltinPlugin, openPluginsStore, type PluginsStore } from './plugins-state.js';
 import type { AppInfoView } from '../shared/preload-api.js';
 
@@ -89,6 +91,9 @@ let plugins: PluginsStore | null = null;
 
 /** O observador de sessões: mede o jogo seja quem arrancar. */
 let observador: SessionWatcher | null = null;
+
+/** A vigia de saves: o jogo salvou, o hub arquiva — e a interface ouve. */
+let vigilancia: SaveWatcher | null = null;
 
 /** Informações do executável — a versão é a do package, nunca inventada. */
 function appInfo(): AppInfoView {
@@ -147,6 +152,22 @@ function bootstrap(): void {
       },
     },
   );
+  // A vigia de saves: sempre que o jogo gravar, o snapshot aparece sozinho —
+  // e o renderer é avisado pelo evento `saves:autoSaved` (a SavesCard
+  // actualiza sem ninguém carregar em nada).
+  vigilancia = new SaveWatcher(
+    {
+      games: () => watchedGames(biblioteca),
+      saves: {
+        create: (gameKey, label, savePath) => saves.create(gameKey, label, savePath),
+      },
+      autoLabel: () => autoSaveLabel(new Date()),
+      onChange: (gameKey) => {
+        mainWindow?.webContents.send('saves:autoSaved', gameKey);
+      },
+    },
+  );
+  vigilancia.start();
   observador.start();
 
   // Plugins: o registo dos plugin ativos, no disco do utilizador. O plugin

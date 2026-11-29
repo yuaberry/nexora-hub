@@ -306,6 +306,22 @@ function SavesCard({
     void reload();
   }, [reload]);
 
+  // O save automático: o jogo salvou, o hub arquivou — a lista e o aviso
+  // actualizam-se sozinhos, sem ninguém carregar em nada.
+  useEffect(() => {
+    const api = globalThis.window?.nexora;
+    if (api === undefined) {
+      return;
+    }
+    const parar = api.saves.onAutoSave((gameKeyDoEvento) => {
+      if (gameKeyDoEvento === gameKey) {
+        onMessage(t('saves.autoSaved'));
+        void reload();
+      }
+    });
+    return parar;
+  }, [gameKey, onMessage, reload, t]);
+
   const onPickFolder = useCallback(async () => {
     const cliente = globalThis.window?.nexora;
     if (cliente === undefined) {

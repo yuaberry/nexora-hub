@@ -7,7 +7,7 @@
 **Linux · Windows** · Desktop nativo (Electron) + API + Web
 
 [![Versão](https://img.shields.io/badge/versão-0.5.0-7c5cff)](https://github.com/yuaberry/nexora-hub/releases)
-[![Testes](https://img.shields.io/badge/testes-870%20verdes-2ea44f)](#qualidade)
+[![Testes](https://img.shields.io/badge/testes-887%20verdes-2ea44f)](#qualidade)
 [![TypeScript](https://img.shields.io/badge/TypeScript-estrito%20sem%20any-3178c6)](https://www.typescriptlang.org/)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows-0078d6)](#instalação)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-todos%20os%20direitos%20reservados-8b8b8b)](#licença)
@@ -220,6 +220,12 @@ código de saída, tempo gravado).
 - **O teu progresso com a conta** — versões dos dois lados (computador e
   nuvem) com a decisão de conflito declarada: em sincronia, à frente de um
   lado, ou **divergente** (aí a escolha é tua)
+- **O save aparece sozinho** — a pasta de saves é vigiada: quando o jogo
+  grava, o snapshot é arquivado sem carregar em nada, e a interface avisa
+  (*"O jogo salvou — o save apareceu no hub"*)
+- **A pasta certa** — detectada sozinha (a nativa ou o prefixo Proton, onde o
+  jogo guarda) e configurável: arquivar a pasta de instalação inteira era o
+  bug que esta fase corrigiu (2,1 GB em vez de 40 KB)
 - **Restaurar é seguro** — um snapshot local de segurança é criado **antes**
   de tocar na pasta; nada se perde
 - **A revisão viaja** — enviar leva a revisão e o checksum da tua cópia local,

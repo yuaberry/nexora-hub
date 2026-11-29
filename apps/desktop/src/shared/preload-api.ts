@@ -1072,6 +1072,12 @@ export interface DesktopApi {
     readonly restore: (snapshotId: string, savePath: string) => Promise<SourceOperationResult>;
     readonly remove: (gameKey: string, snapshotId: string) => Promise<boolean>;
     /**
+     * Save automático — o jogo salvou e o hub arquivou sozinho.
+     *
+     * Devolve uma função para deixar de ouvir (a página chama-a ao sair).
+     */
+    readonly onAutoSave: (callback: (gameKey: string) => void) => () => void;
+    /**
      * A pasta de saves do jogo — a configurada ou a detectada.
      *
      * As candidatas vêm na resposta para a interface poder explicar o que

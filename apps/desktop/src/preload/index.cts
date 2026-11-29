@@ -155,6 +155,18 @@ const api: DesktopApi = {
     list: (gameKey) => ipcRenderer.invoke('saves:list', gameKey) as Promise<readonly SaveSnapshotView[]>,
     restore: (snapshotId, savePath) => ipcRenderer.invoke('saves:restore', snapshotId, savePath) as Promise<SourceOperationResult>,
     remove: (gameKey, snapshotId) => ipcRenderer.invoke('saves:remove', gameKey, snapshotId) as Promise<boolean>,
+    // O save automático: o jogo salvou e o hub arquivou — a interface ouve.
+    onAutoSave: (callback: (gameKey: string) => void) => {
+      const listener = (_event: unknown, gameKey: unknown): void => {
+        if (typeof gameKey === 'string') {
+          callback(gameKey);
+        }
+      };
+      ipcRenderer.on('saves:autoSaved', listener);
+      return () => {
+        ipcRenderer.removeListener('saves:autoSaved', listener);
+      };
+    },
     // A pasta de saves: a configurada ou a detectada (com as candidatas).
     folder: (gameKey) => ipcRenderer.invoke('saves:folder', gameKey) as Promise<{ readonly ok: boolean; readonly savePath: string | null; readonly candidates: readonly string[] }>,
     setFolder: (gameKey, savePath) => ipcRenderer.invoke('saves:setFolder', gameKey, savePath) as Promise<{ readonly ok: boolean }>,

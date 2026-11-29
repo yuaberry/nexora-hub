@@ -12,5 +12,7 @@ export const saves = {
   'saves.restored': 'Save restaurado.',
   'saves.restoreFailed': 'Restauração falhou.',
   'saves.empty': 'Nenhum snapshot ainda.',
+  'saves.autoLabel': 'Save automático',
+  'saves.autoSaved': 'O jogo salvou — o save apareceu no hub.',
   'saves.defaultLabel': 'Snapshot manual',
 } as const;

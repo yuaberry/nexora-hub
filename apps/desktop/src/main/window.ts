@@ -6,7 +6,7 @@
  * novas janelas. O renderer só fala com o esquema interno `nexora://`.
  */
 
-import {BrowserWindow, shell } from 'electron';
+import { BrowserWindow, ipcMain, shell } from 'electron';
 import { join } from 'node:path';
 import { packageRoot, type DesktopConfig } from './config.js';
 
@@ -55,6 +55,28 @@ export function createMainWindow(config: DesktopConfig): BrowserWindow {
   // é o carregamento que faz a interface aparecer.
   void window.loadURL(config.startUrl);
   return window;
+}
+
+/**
+ * Regista o canal do ecrã inteiro.
+ *
+ * O modo sofá é uma rota de ecrã inteiro: a estrutura do launcher (barra
+ * lateral, pesquisa, cabeçalho) sai de cena. O renderer pede o alternar — a
+ * janela é do processo principal, e a decisão de a mostrar sem moldura é
+ * dele, não de quem desenha.
+ */
+export function registerWindowIpc(getWindow: () => BrowserWindow | null): void {
+  ipcMain.handle('window:setFullScreen', (_event, value: unknown): { readonly ok: boolean; readonly fullScreen: boolean } => {
+    if (typeof value !== 'boolean') {
+      return { ok: false, fullScreen: false };
+    }
+    const window = getWindow();
+    if (window === null || window.isDestroyed()) {
+      return { ok: false, fullScreen: false };
+    }
+    window.setFullScreen(value);
+    return { ok: true, fullScreen: window.isFullScreen() };
+  });
 }
 
 /** Abre um URL no browser do sistema (usado só por pedidos explícitos). */

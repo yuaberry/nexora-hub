@@ -2419,3 +2419,46 @@ Os amigos e o chat no overlay: exigem a sessão da conta, que vive no
 renderer da janela principal — o overlay não a guarda (é o que a nota do
 módulo diz). Amigos no overlay fica para quando o push em tempo real
 existir.
+
+## Fase 30 — Modo grande ecrã: comando de jogo e ecrã inteiro (2026-11-29)
+
+### Entregue
+
+- [x] **O núcleo do comando** (`packages/core/src/gamepad.ts`) — a tradução
+      pura do estado de um comando nos comandos do modo sofá: o d-pad e o
+      manípulo esquerdo são a mesma coisa (com zona morta declarada, porque
+      um manípulo largado nunca assenta em zero), o A confirma, o B volta — e
+      um botão **mantido** é um comando só (a aresta: um menu não corre com
+      quem fica carregado no A) — 11 testes.
+- [x] **O gancho** (`renderer/state/gamepad.ts`) — lê o `Gamepad API` a cada
+      60 ms, traduz pelo núcleo e entrega o que é novo; devolve também se há
+      comando ligado (a interface mostra-o, em vez de fingir que o sofá tem
+      um).
+- [x] **A navegação a duas dimensões** (`BigPicturePage`) — as direcções
+      movem a selecção entre as cápsulas **linha a linha** (a linha de cima
+      pode ter menos cartões: o foco vai para o último que existir), o A joga
+      o que está focado e o B volta ao launcher. O teclado faz o mesmo
+      caminho (setas, Enter, Escape).
+- [x] **O ecrã inteiro** (`window:setFullScreen`) — a rota do modo sofá pede
+      o ecrã inteiro à janela (que é do processo principal) e volta ao tamanho
+      normal quando a rota acaba.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **951 testes verdes** (940 → 951);
+- ao vivo, com um comando **simulado pela mesma API do browser**
+  (`navigator.getGamepads`): o selo passou a *"Comando ligado"*; o d-pad
+  moveu o foco (R.E.P.O. → Silver Pines); **carregar e manter moveu uma vez
+  só** (a aresta); o manípulo moveu como o d-pad (→ TBH); **o A jogou o que
+  estava focado** (a página do jogo abriu); **o B voltou** ao launcher;
+- o teclado fez o mesmo caminho (setas moveram o foco, Escape saiu);
+- a janela ficou em **1366×768 — o ecrã inteiro** (o IPC devolveu
+  `fullScreen: true`), e voltou ao normal ao sair.
+
+### Fora do escopo desta fase (deliberadamente)
+
+O que o modo sofá **não** finge: não há amigos nem chat no overlay do sofá
+(exigem a sessão, que vive no renderer da janela principal), e o comando é
+lido pelo browser — um comando que o sistema não expõe (drivers antigos)
+fica sem leitura, e a interface diz *"Sem comando — o teclado funciona na
+mesma"*.

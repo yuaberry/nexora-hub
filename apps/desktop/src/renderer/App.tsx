@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { InterfaceProvider, useDocumentPreferences, useInterface, type Translator } from '@nexora/ui';
 import { AppShell } from './components/AppShell.js';
 import { HomePage } from './pages/HomePage.js';
@@ -168,7 +168,20 @@ function Shell({
   );
 
   // O modo grande ecrã é uma rota de ecrã inteiro: a estrutura do launcher
-  // (barra lateral, pesquisa, cabeçalho) sai de cena — é o modo sofá.
+  // (barra lateral, pesquisa, cabeçalho) sai de cena — é o modo sofá. A
+  // janela acompanha a rota: entra em ecrã inteiro com ela e volta ao
+  // tamanho normal quando ela acaba.
+  useEffect(() => {
+    if (route.name !== 'bigpicture') {
+      return;
+    }
+    const api = globalThis.window?.nexora;
+    void api?.window.setFullScreen(true);
+    return () => {
+      void api?.window.setFullScreen(false);
+    };
+  }, [route.name]);
+
   if (route.name === 'bigpicture') {
     return <BigPicturePage onExit={goBack} onOpenGame={onSelectGame} />;
   }

@@ -815,6 +815,10 @@ export interface DesktopApi {
     /** Aceita, recusa ou cancela um convite. */
     readonly respond: (inviteId: string, action: 'accept' | 'decline' | 'cancel', token: string) => Promise<SocialWriteResult>;
   };
+  readonly window: {
+    /** Pede o ecrã inteiro (o modo sofá); a devolução diz o que a janela fez. */
+    readonly setFullScreen: (value: boolean) => Promise<{ readonly ok: boolean; readonly fullScreen: boolean }>;
+  };
   readonly diagnostics: {
     /**
      * O relatório de diagnóstico — leituras reais (disco, carga, memória,

@@ -13,7 +13,7 @@ import { LocalLibrary } from './db.js';
 import { LocalGameRunner } from '@nexora/runner';
 import { packageRoot, resolveConfig, hasRendererBuild } from './config.js';
 import { registerNexoraProtocol } from './protocol.js';
-import { createMainWindow } from './window.js';
+import { createMainWindow, registerWindowIpc } from './window.js';
 import { registerIpc } from './library-ipc.js';
 import { registerDownloadsIpc } from './downloads-ipc.js';
 import { registerSavesIpc } from './saves-ipc.js';
@@ -257,6 +257,8 @@ function bootstrap(): void {
   registerSaveCloudIpc(saves, library, config.apiBaseUrl);
 
   mainWindow = createMainWindow(config);
+  // O modo sofá pede o ecrã inteiro: a janela é do processo principal.
+  registerWindowIpc(() => mainWindow);
 }
 
 /** Ponto de entrada único — uma segunda instância só foca a primeira. */

@@ -1,21 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Button, useInterface } from '@nexora/ui';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Badge, Button, useInterface } from '@nexora/ui';
 import { useLibrary } from '../state/desktop.js';
+import { useGamepad } from '../state/gamepad.js';
 import { GameShelf } from '../components/GameShelf.js';
 import { formatPlayTime } from '../lib/format.js';
 import { coverUrl } from '../lib/media.js';
+import type { GamepadCommand } from '@nexora/core';
 
 /**
  * Modo grande ecrã — o launcher a dez pés.
  *
  * A mesma biblioteca, desenhada para o sofá: ecrã inteiro, tipografia e
- * cápsulas maiores, e **navegação por teclado** — as setas movem a selecção
- * entre as cápsulas, o Enter abre, o Escape volta ao launcher. (O comando de
- * um jogo não é aqui emulado: nada é anunciado antes de existir.)
+ * cápsulas maiores, e navegação **por comando de jogo** — as direcções
+ * movem a selecção entre as cápsulas (linha a linha, como no sofá), o A
+ * joga o que está focado e o B volta ao launcher. O teclado faz o mesmo
+ * caminho (setas, Enter, Escape), porque um sofá também tem um teclado ao
+ * lado.
  *
- * Os dados são os de sempre: as prateleiras mostram o que é real — quem
- * joga, o que acabou, e o que ainda não experimentaste. Uma prateleira sem
- * jogos não existe.
+ * O comando é lido pelo `Gamepad API` e traduzido pelo núcleo: um botão
+ * **mantido** é um comando só — ninguém atravessa a lista carregado no A.
+ * Se não houver comando ligado, a interface diz-o (nada é anunciado antes
+ * de existir). Os dados são os de sempre: as prateleiras mostram o que é
+ * real, e uma prateleira sem jogos não existe.
  */
 export function BigPicturePage({
   onExit,
@@ -27,6 +33,7 @@ export function BigPicturePage({
   const { t, locale } = useInterface();
   const library = useLibrary();
   const root = useRef<HTMLDivElement>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
 
   const games = library.value ?? [];
 
@@ -51,48 +58,117 @@ export function BigPicturePage({
     [games],
   );
 
-  /** Os cartões em ordem de leitura (as prateleiras, da esquerda para a direita). */
-  const cards = useCallback((): readonly HTMLButtonElement[] => {
+  /** As linhas de cápsulas, no ecrã (as prateleiras, pela ordem do DOM). */
+  const lines = useCallback((): readonly (readonly HTMLButtonElement[])[] => {
     const node = root.current;
     if (node === null) {
       return [];
     }
-    return [...node.querySelectorAll<HTMLButtonElement>('.hub-capsule__art')];
+    return [...node.querySelectorAll<HTMLElement>('.hub-shelf')].map((shelf) => [
+      ...shelf.querySelectorAll<HTMLButtonElement>('.hub-capsule__art'),
+    ]);
   }, []);
 
-  /** Move o foco entre cartões (o Enter abre o que está focado). */
+  /** O cartão focado, para os comandos partirem sempre de um sítio certo. */
+  const focused = useCallback((): HTMLButtonElement | null => {
+    const active = document.activeElement;
+    return active instanceof HTMLButtonElement && active.classList.contains('hub-capsule__art') ? active : null;
+  }, []);
+
+  /** Move o foco dentro da grelha (linhas e colunas, sem sair do ecrã). */
   const move = useCallback(
-    (delta: number) => {
-      const items = cards();
+    (command: GamepadCommand) => {
+      const items = lines();
       if (items.length === 0) {
         return;
       }
-      const current = items.findIndex((item) => item === document.activeElement);
-      const next = (current === -1 ? 0 : current + delta + items.length) % items.length;
-      items[next]?.focus();
+      const current = focused();
+      // Em que linha e coluna estamos (sem foco: o canto superior esquerdo).
+      let row = 0;
+      let column = 0;
+      if (current !== null) {
+        row = items.findIndex((line) => line.includes(current));
+        column = row === -1 ? 0 : items[row]?.indexOf(current) ?? 0;
+        row = row === -1 ? 0 : row;
+      }
+      const linesCount = items.length;
+      const columnsCount = items[row]?.length ?? 0;
+      if (columnsCount === 0) {
+        return;
+      }
+      let nextRow = row;
+      let nextColumn = column;
+      if (command === 'left') {
+        nextColumn = (column - 1 + columnsCount) % columnsCount;
+      } else if (command === 'right') {
+        nextColumn = (column + 1) % columnsCount;
+      } else if (command === 'up') {
+        nextRow = (row - 1 + linesCount) % linesCount;
+        // A linha de cima pode ter menos cartões: o foco vai para o último
+        // que existir, em vez de ficar sem sítio.
+        nextColumn = Math.min(column, (items[nextRow]?.length ?? 1) - 1);
+      } else if (command === 'down') {
+        nextRow = (row + 1) % linesCount;
+        nextColumn = Math.min(column, (items[nextRow]?.length ?? 1) - 1);
+      }
+      const alvo = items[nextRow]?.[nextColumn];
+      alvo?.focus();
+      setFocusKey(gameKeyOf(alvo));
     },
-    [cards],
+    [focused, lines],
   );
+
+  /** O A joga o que está focado; o B volta ao launcher. */
+  const onCommand = useCallback(
+    (command: GamepadCommand) => {
+      if (command === 'back') {
+        onExit();
+        return;
+      }
+      if (command === 'confirm') {
+        const current = focused();
+        const key = gameKeyOf(current) ?? focusKey;
+        if (key !== null && key !== undefined && key !== '') {
+          onOpenGame(key);
+        }
+        return;
+      }
+      move(command);
+    },
+    [focusKey, focused, move, onExit, onOpenGame],
+  );
+
+  const gamepad = useGamepad(onCommand);
 
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'ArrowRight') {
-        move(1);
-      } else if (event.key === 'ArrowLeft') {
-        move(-1);
-      } else if (event.key === 'Escape') {
+      const comandos: Record<string, GamepadCommand> = {
+        ArrowRight: 'right',
+        ArrowLeft: 'left',
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+      };
+      if (event.key === 'Escape') {
         onExit();
+      } else if (event.key === 'Enter') {
+        // O Enter e o espaço já activam o botão focado: nada a fazer.
+      } else {
+        const comando = comandos[event.key];
+        if (comando !== undefined) {
+          move(comando);
+        }
       }
-      // O Enter e o espaço já activam o botão focado: nada a fazer.
     },
     [move, onExit],
   );
 
-  // A seleção começa no primeiro cartão — o modo sofa não pede rato para
+  // A selecção começa no primeiro cartão — o modo sofá não pede rato para
   // começar a navegar.
   useEffect(() => {
-    cards()[0]?.focus();
-  }, [cards, games.length]);
+    const primeiro = lines()[0]?.[0];
+    primeiro?.focus();
+    setFocusKey(gameKeyOf(primeiro));
+  }, [lines, games.length]);
 
   if (library.loading) {
     return <p className="hub-big__loading">{t('common.loading')}</p>;
@@ -108,7 +184,12 @@ export function BigPicturePage({
       tabIndex={-1}
     >
       <header className="hub-big__bar">
-        <span className="hub-big__clock">{new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date())}</span>
+        <span className="hub-big__clock">
+          {new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date())}
+        </span>
+        <Badge tone={gamepad.connected ? 'positive' : 'planned'}>
+          {gamepad.connected ? t('bigpicture.gamepad.on') : t('bigpicture.gamepad.off')}
+        </Badge>
         <span style={{ flex: 1 }} />
         <Button onClick={onExit}>{t('bigpicture.exit')}</Button>
       </header>
@@ -116,7 +197,7 @@ export function BigPicturePage({
       {featured !== null ? (
         <section
           className="hub-big__hero"
-          style={coverUrl(featured.cover) === null ? undefined : { backgroundImage: `url("${coverUrl(featured.cover)}")` }}
+          style={coverUrl(featured.cover) === null ? undefined : { backgroundImage: `url("${coverUrl(featured.cover)})` }}
         >
           <span className="hub-big__heroLabel">{t('home.featured')}</span>
           <strong className="hub-big__heroTitle">{featured.title}</strong>
@@ -161,4 +242,12 @@ export function BigPicturePage({
       <p className="hub-big__hint">{t('bigpicture.hint')}</p>
     </div>
   );
+}
+
+/** A chave do jogo de um cartão focado (o artigo da cápsula guarda-a). */
+function gameKeyOf(card: HTMLButtonElement | null | undefined): string | null {
+  if (card === null || card === undefined) {
+    return null;
+  }
+  return card.closest('.hub-capsule')?.getAttribute('data-game-id') ?? null;
 }

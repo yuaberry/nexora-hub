@@ -194,6 +194,9 @@ const api: DesktopApi = {
     cloudRestore: (gameKey, cloudId, token) => ipcRenderer.invoke('saves:cloudRestore', gameKey, cloudId, token) as Promise<{ readonly ok: boolean; readonly revision?: number; readonly message?: string }>,
     cloudDelete: (cloudId, token) => ipcRenderer.invoke('saves:cloudDelete', cloudId, token) as Promise<{ readonly ok: boolean; readonly message?: string }>,
   },
+  window: {
+    setFullScreen: (value) => ipcRenderer.invoke('window:setFullScreen', value) as Promise<{ readonly ok: boolean; readonly fullScreen: boolean }>,
+  },
   diagnostics: {
     report: () => ipcRenderer.invoke('diagnostics:report') as Promise<import('../shared/preload-api.js').DiagnosticReportView>,
     battery: () => ipcRenderer.invoke('diagnostics:battery') as Promise<{ readonly percent: number; readonly status: string; readonly charging: boolean; readonly level: 'ok' | 'low' | 'critical' } | null>,

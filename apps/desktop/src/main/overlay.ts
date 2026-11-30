@@ -3,10 +3,12 @@
  *
  * A regra de honestidade aplica-se aqui também: o overlay mostra as
  * **medidas reais** (CPU, memória, temperatura — o que o sistema dá) e a
- * sessão em curso. O **FPS** não aparece com número: medir FPS exige injecção
- * no processo do jogo, e isso é fase futura. Os amigos e o chat ficam na
- * janela do launcher — exigem a sessão, que vive no renderer, e o overlay não
- * a guarda.
+ * sessão em curso. O **FPS** também é medido — pelo renderizador do jogo,
+ * pelo mesmo leitor da ponte `fps:read`; quando não há medição (o jogo corre
+ * noutro lado, ou ainda não apresentou fotogramas), o overlay diz "sem
+ * medição" em vez de inventar um número. Os amigos e o chat ficam na janela
+ * do launcher — exigem a sessão, que vive no renderer, e o overlay não a
+ * guarda.
  *
  * A janela é transparente, sem moldura e sempre ao topo; fica escondida até o
  * atalho (Shift+Tab) a chamar, e o atalho só está registado enquanto há jogo
@@ -18,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, globalShortcut, type BrowserWindow as BrowserWindowType } from 'electron';
 import { TelemetryObserver, hottest } from './telemetry.js';
+import { fpsReading } from './fps-log.js';
 
 /** O que o overlay mostra. */
 export interface OverlayData {
@@ -29,6 +32,8 @@ export interface OverlayData {
   readonly gameTitle: string | null;
   /** Segundos desde o início da sessão. */
   readonly elapsedSeconds: number | null;
+  /** O FPS medido do jogo em curso (lido do renderizador), ou `null`. */
+  readonly fps: { readonly current: number; readonly average: number } | null;
 }
 
 /** Intervalo entre empurrões de dados (a CPU mede-se por diferença). */
@@ -37,11 +42,26 @@ const PUSH_MS = 2_000;
 /** O observador de telemetria partilhado (a mesma medida do cartão). */
 const observer = new TelemetryObserver();
 
+/**
+ * A pasta de dados do launcher (onde os registos de FPS vivem).
+ *
+ * Vem de fora — a mesma que o resto da app usa (a pasta da base local), para
+ * que o overlay e o cartão leiam o mesmo ficheiro. Sem ela definida (o
+ * overlay antes do arranque completo), não há FPS: `null`, não um número
+ * inventado.
+ */
+let dataDir: string | null = null;
+
+/** Define a pasta de dados do launcher. */
+export function setOverlayDataDir(dir: string): void {
+  dataDir = dir;
+}
+
 /** A janela do overlay (`null` quando não está aberta). */
 let overlay: BrowserWindowType | null = null;
 
 /** Quem está a correr agora (o runner informa a janela principal). */
-let currentGame: { title: string; startedAt: string } | null = null;
+let currentGame: { title: string; gameKey: string; startedAt: string } | null = null;
 
 /** Cria a janela do overlay (uma por aplicação). */
 function ensureOverlay(): BrowserWindowType {
@@ -91,6 +111,9 @@ function pushData(): void {
     temperatureChip: temperature === null ? null : `${temperature.chip}${temperature.label === null ? '' : ` · ${temperature.label}`}`,
     gameTitle: currentGame?.title ?? null,
     elapsedSeconds: elapsed,
+    // O FPS medido: o mesmo leitor da ponte, para o overlay e o cartão
+    // dizerem o mesmo número — e nenhum inventar.
+    fps: currentGame === null || dataDir === null ? null : fpsReading(dataDir, currentGame.gameKey),
   };
   overlay.webContents.send('overlay:data', data);
 }
@@ -133,7 +156,7 @@ export function unregisterOverlayShortcut(): void {
 }
 
 /** Informa o overlay de qual jogo está a correr. */
-export function setCurrentGame(game: { title: string; startedAt: string } | null): void {
+export function setCurrentGame(game: { title: string; gameKey: string; startedAt: string } | null): void {
   currentGame = game;
 }
 

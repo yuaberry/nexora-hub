@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FpsReader, FpsTail, fpsDebugChannel, fpsLogPath, parseFpsLine, parseFpsLog } from '../src/main/fps-log.js';
+import { FpsReader, FpsTail, fpsDebugChannel, fpsLogPath, fpsReading, parseFpsLine, parseFpsLog, resetFpsReaders } from '../src/main/fps-log.js';
 
 /**
  * FPS medido — a leitura do renderizador.
@@ -155,5 +155,40 @@ describe('a leitura persistente', () => {
   it('sem ficheiro, não há leitura', () => {
     const leitor = new FpsReader(join(tmpdir(), 'nexora-fps-inexistente.log'));
     expect(leitor.read(0)).toBeNull();
+  });
+});
+
+describe('o leitor partilhado', () => {
+  it('a ponte e o overlay leem a mesma medição', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexora-fps-'));
+    try {
+      mkdirSync(join(dir, 'fps'), { recursive: true });
+      // O caminho é o que o leitor constrói: <dados>/fps/<slug do jogo>.log
+      writeFileSync(fpsLogPath(dir, 'jogo-1'), `${linha('15.86', '16.52')}\n`);
+      resetFpsReaders();
+      // A mesma pasta de dados, a mesma chave: dois consumidores, um leitor.
+      const primeiro = fpsReading(dir, 'jogo-1');
+      const segundo = fpsReading(dir, 'jogo-1');
+      expect(primeiro).toEqual({ current: 15.86, average: 16.52 });
+      expect(segundo).toEqual(primeiro);
+    } finally {
+      resetFpsReaders();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('jogos diferentes têm leituras diferentes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nexora-fps-'));
+    try {
+      mkdirSync(join(dir, 'fps'), { recursive: true });
+      writeFileSync(fpsLogPath(dir, 'jogo-a'), `${linha('20.00', '20.00')}\n`);
+      writeFileSync(fpsLogPath(dir, 'jogo-b'), `${linha('30.00', '30.00')}\n`);
+      resetFpsReaders();
+      expect(fpsReading(dir, 'jogo-a')).toEqual({ current: 20, average: 20 });
+      expect(fpsReading(dir, 'jogo-b')).toEqual({ current: 30, average: 30 });
+    } finally {
+      resetFpsReaders();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

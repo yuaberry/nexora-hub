@@ -30,7 +30,7 @@ import { registerRecommendIpc } from './recommend-ipc.js';
 import { registerOverlayIpc } from './overlay-ipc.js';
 import { registerWidgetIpc } from './widget-ipc.js';
 import { setWidgetSession } from './widget.js';
-import { setCurrentGame } from './overlay.js';
+import { setCurrentGame, setOverlayDataDir } from './overlay.js';
 import { registerDiagnosticsIpc } from './diagnostics-ipc.js';
 import { registerRemotePlayIpc } from './remote-play-ipc.js';
 import { registerScreensIpc } from './screens-ipc.js';
@@ -145,7 +145,7 @@ function bootstrap(): void {
       })) satisfies readonly WatchTarget[],
     {
       onStart: (target) => {
-        const emCurso = { title: target.title, startedAt: new Date().toISOString() };
+        const emCurso = { title: target.title, gameKey: target.gameId, startedAt: new Date().toISOString() };
         setCurrentGame(emCurso);
         setWidgetSession(emCurso);
         // O renderer fica a saber: o painel de sessão e a presença dos amigos
@@ -176,6 +176,8 @@ function bootstrap(): void {
   vigilancia.start();
   observador.start();
   registerWatchIpc(observador, dirname(config.databasePath));
+  // O overlay lê os mesmos registos de FPS que o cartão e a ponte.
+  setOverlayDataDir(dirname(config.databasePath));
 
   // Plugins: o registo dos plugin ativos, no disco do utilizador. O plugin
   // de origem é instalado no primeiro arranque — e daí em diante o utilizador

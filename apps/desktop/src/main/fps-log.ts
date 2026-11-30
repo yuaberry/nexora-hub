@@ -167,6 +167,32 @@ export class FpsReader {
   }
 }
 
+/**
+ * A leitura de FPS de um jogo, partilhada pelo processo principal.
+ *
+ * A ponte (`fps:read`) e o overlay leem a mesma medição: um leitor por
+ * jogo, vivo enquanto o processo principal durar — a posição de leitura e
+ * a última medição não se perdem entre consumidores. A pasta de dados é
+ * injectada (a mesma da base local) para que os testes não dependam do
+ * caminho real.
+ */
+const readers = new Map<string, FpsReader>();
+
+/** A leitura actual de um jogo (ou `null` quando não há, ou já não vale). */
+export function fpsReading(dataDir: string, gameKey: string, agora = Date.now()): { current: number; average: number } | null {
+  let reader = readers.get(gameKey);
+  if (reader === undefined) {
+    reader = new FpsReader(fpsLogPath(dataDir, gameKey));
+    readers.set(gameKey, reader);
+  }
+  return reader.read(agora);
+}
+
+/** Esquece os leitores (os testes e o encerramento da app). */
+export function resetFpsReaders(): void {
+  readers.clear();
+}
+
 /** A pasta dos dados do launcher (a mesma da base local). */
 export function dataDirOf(databasePath: string): string {
   return dirname(databasePath);

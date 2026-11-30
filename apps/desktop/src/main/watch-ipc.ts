@@ -13,7 +13,7 @@
 
 import { ipcMain } from 'electron';
 import type { SessionWatcher } from './session-watch.js';
-import { FpsReader, fpsLogPath } from './fps-log.js';
+import { fpsReading } from './fps-log.js';
 
 /** Uma sessão detectada pelo observador. */
 export interface WatchRunningView {
@@ -50,20 +50,11 @@ export function registerWatchIpc(watcher: SessionWatcher, dataDir: string): void
     })),
   );
 
-  // Um leitor por jogo, vivo enquanto o processo principal durar: a posição
-  // de leitura não se perde entre perguntas, e a última medição continua a
-  // valer enquanto o renderizador apresentar fotogramas.
-  const readers = new Map<string, FpsReader>();
   ipcMain.handle('fps:read', (_event, gameKey: unknown): FpsView | null => {
     if (typeof gameKey !== 'string' || gameKey === '' || gameKey.length > 512) {
       return null;
     }
-    let reader = readers.get(gameKey);
-    if (reader === undefined) {
-      reader = new FpsReader(fpsLogPath(dataDir, gameKey));
-      readers.set(gameKey, reader);
-    }
-    const reading = reader.read(Date.now());
+    const reading = fpsReading(dataDir, gameKey);
     return reading === null ? null : { current: reading.current, average: reading.average };
   });
 }

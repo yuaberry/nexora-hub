@@ -93,7 +93,7 @@ function terminarSessaoOficial(
   via: 'runner' | 'steam',
 ): LaunchResultView & { ok: true } {
   const sessionEnd = runner.wait(observada.session.sessionId);
-  const emCurso = { title: game.title, startedAt: observada.session.startedAt };
+  const emCurso = { title: game.title, gameKey: game.externalKey, startedAt: observada.session.startedAt };
   setCurrentGame(emCurso);
   setWidgetSession(emCurso);
   if (typeof launchToken === 'string' && launchToken !== '') {
@@ -628,7 +628,7 @@ export function registerIpc(dependencies: IpcDependencies): void {
     if (!globalShortcut.isRegistered('Shift+Tab')) {
       registerOverlayShortcut();
     }
-    setCurrentGame({ title: game.title, startedAt: outcome.session.startedAt });
+    setCurrentGame({ title: game.title, gameKey: game.externalKey, startedAt: outcome.session.startedAt });
     setWidgetSession({ title: game.title, startedAt: outcome.session.startedAt });
 
     const sessionEnd = runner.wait(outcome.session.sessionId);

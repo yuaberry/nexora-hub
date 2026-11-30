@@ -707,6 +707,8 @@ export interface OverlayData {
   readonly gameTitle: string | null;
   /** Segundos desde o início da sessão, ou `null`. */
   readonly elapsedSeconds: number | null;
+  /** O FPS medido do jogo em curso (lido do renderizador), ou `null`. */
+  readonly fps: { readonly current: number; readonly average: number } | null;
 }
 
 /** A API exposta pelo preload em `window.nexora`. */

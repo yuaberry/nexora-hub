@@ -2385,3 +2385,37 @@ cliente. Nesse estado o `fps:read` devolve `null` e a interface diz *"sem
 medição: o launcher lê o FPS do renderizador nos jogos que abre pelo
 Proton"*, em vez de inventar um número. Medir aí exigiria capturar a saída
 do processo do cliente, que é ambiente do utilizador — e não faremos.
+
+## Fase 29 — O overlay mostra o FPS medido (2026-11-29)
+
+### Entregue
+
+- [x] **O leitor é partilhado** (`fps-log.ts`) — a ponte (`fps:read`), o
+      cartão de desempenho e o overlay leem a **mesma** medição: um leitor
+      por jogo no processo principal, vivo enquanto a app durar — a posição
+      de leitura e a última medição não se perdem entre consumidores. Dois
+      testes novos.
+- [x] **O overlay empurra a medição** (`overlay.ts`) — o dado do overlay
+      passou a levar o FPS lido do registo do jogo em curso (a chave do
+      jogo chega pelo observador de sessões; a pasta de dados é injectada
+      no arranque, a mesma do cartão).
+- [x] **A janela mostra** (`OverlayApp`) — onde estava o selo *"Planeado"*
+      (*medir FPS exige injecção*) fica a medição real: *"X FPS agora ·
+      média Y"*, e *"sem medição"* quando não há — a chave planeada saiu
+      dos dicionários, porque deixou de ser verdade.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **940 testes verdes** (938 → 940, mais os dois do
+  leitor partilhado);
+- ao vivo: com o R.E.P.O. lançado pelo hub e o overlay aberto (o atalho
+  Shift+Tab faz o mesmo caminho), a janela do overlay mostrou a sessão
+  (*R.E.P.O.*) e a medição **"23,3 FPS agora · média 20,8"** — o mesmo
+  leitor, o mesmo número, sem injecção e sem invenção.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Os amigos e o chat no overlay: exigem a sessão da conta, que vive no
+renderer da janela principal — o overlay não a guarda (é o que a nota do
+módulo diz). Amigos no overlay fica para quando o push em tempo real
+existir.

@@ -98,7 +98,16 @@ function OverlayPanel(): ReactNode {
 
       <div className="hub-row hub-row--between">
         <span className="nx-subtitle">{t('perf.fps')}</span>
-        <span className="nx-subtitle">{t('overlay.fps.planned')}</span>
+        {data?.fps === null || data?.fps === undefined ? (
+          <span className="nx-subtitle">{t('perf.fps.none')}</span>
+        ) : (
+          <span className="hub-hero__title">
+            {t('perf.fps.value', {
+              current: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(data.fps.current),
+              average: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(data.fps.average),
+            })}
+          </span>
+        )}
       </div>
       <span className="nx-subtitle">{t('overlay.socialHint')}</span>
     </div>

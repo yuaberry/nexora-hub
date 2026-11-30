@@ -1114,6 +1114,12 @@ export interface DesktopApi {
       readonly startedAt: string;
       readonly seconds: number;
     }[]>;
+    /**
+     * O FPS **medido** de um jogo — lido do renderizador pelo processo
+     * principal. `null` quando não há medição (jogo nativo, ou ainda não
+     * apresentou fotogramas): a interface diz "sem medição", nunca inventa.
+     */
+    readonly fps: (gameKey: string) => Promise<{ readonly current: number; readonly average: number } | null>;
     /** Aviso de mudança (devolve a função para deixar de ouvir). */
     readonly onChange: (callback: (gameId: string) => void) => () => void;
   };

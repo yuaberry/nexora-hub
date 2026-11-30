@@ -1,30 +1,43 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Card, PlannedBadge, useInterface } from '@nexora/ui';
+import { Badge, Card, useInterface } from '@nexora/ui';
 import type { TelemetrySampleView } from '../../shared/preload-api.js';
 
 /**
  * Desempenho — as leituras reais do sistema.
  *
  * CPU, memória e temperaturas vêm do `/proc` e do `/sys`: medidas, não
- * estimativas. O FPS **não** aparece com número — medir FPS dentro do jogo
- * exige injecção no processo do jogo, e isso é fase futura: o selo diz o
- * que falta em vez de mostrar um número inventado.
+ * estimativas. O **FPS** também é medido — pelo renderizador do jogo: o
+ * launcher corre o jogo com o canal `fps` do Wine ligado, guarda a saída
+ * num ficheiro seu e lê a última linha (o fotograma apresentado agora e a
+ * média desde o arranque). Sem leitura — jogo nativo, ou aberto por outro
+ * lado — o cartão diz "sem medição", nunca um número inventado.
  */
 
 /** Intervalo entre amostras (a CPU mede-se por diferença). */
 const SAMPLE_MS = 2_000;
 
-export function PerformanceCard({ label }: { readonly label?: string }): ReactNode {
+export function PerformanceCard({
+  label,
+  gameKey,
+}: {
+  readonly label?: string;
+  /** O jogo em medição (a chave da biblioteca), quando há um a correr. */
+  readonly gameKey?: string;
+}): ReactNode {
   const { t, locale } = useInterface();
   const api = globalThis.window?.nexora;
   const [sample, setSample] = useState<TelemetrySampleView | null>(null);
+  const [fps, setFps] = useState<{ current: number; average: number } | null>(null);
 
   const reload = useCallback(async () => {
     if (api === undefined) {
       return;
     }
     setSample(await api.telemetry.sample());
-  }, [api]);
+    if (gameKey !== undefined && gameKey !== '') {
+      setFps(await api.watch.fps(gameKey));
+    }
+  }, [api, gameKey]);
 
   useEffect(() => {
     void reload();
@@ -73,9 +86,16 @@ export function PerformanceCard({ label }: { readonly label?: string }): ReactNo
         </div>
         <div className="hub-row hub-row--between">
           <span className="nx-subtitle">{t('perf.fps')}</span>
-          <PlannedBadge label={t('planned.badge')} />
+          {fps === null ? null : <Badge tone="positive">{t('perf.fps.measured')}</Badge>}
         </div>
-        <span className="nx-subtitle">{t('perf.fps.planned')}</span>
+        {fps === null ? (
+          <span className="nx-subtitle">{t('perf.fps.none')}</span>
+        ) : (
+          <span className="hub-hero__title">
+            {t('perf.fps.value', { current: format(fps.current, locale), average: format(fps.average, locale) })}
+          </span>
+        )}
+        <span className="nx-subtitle">{t('perf.fps.reading')}</span>
         <span className="nx-subtitle">{t('perf.hint')}</span>
       </div>
     </Card>

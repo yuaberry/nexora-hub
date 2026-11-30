@@ -2343,3 +2343,45 @@ Steam; contornar isso seria contornar a licença, e isso não se faz.
 Resolver o conflito sozinho (escolher em silêncio perderia o progresso de
 um dos lados) e fundir as duas versões — um save não se funde: é o
 progresso de quem joga, e a escolha é dele.
+
+## Fase 28 — FPS medido: lido do renderizador, não inventado (2026-11-29)
+
+### Entregue
+
+- [x] **A leitura** (`apps/desktop/fps-log.ts`) — o launcher corre o jogo
+      com o canal de depuração `fps` do Wine ligado (acrescentado ao
+      `WINEDEBUG` que o ambiente já tenha, nunca estragando o que está lá) e
+      guarda a saída num ficheiro **seu** — `.dev-data/fps/<jogo>.log` em
+      desenvolvimento, a pasta de dados quando empacotado; nunca a da loja.
+      Cada linha do renderizador diz o que o ecrã mostrou:
+      `@ approx 15.86fps, total 16.52fps` — o instantâneo e a média.
+- [x] **A persistência** (`FpsReader`) — a última medição continua a valer
+      enquanto o renderizador apresentar fotogramas (10 s): um cartão que
+      mostrasse o FPS por um segundo e "sem medição" no seguinte seria pior
+      que não medir. Sem linhas novas nesse prazo, a leitura é `null` — o
+      jogo acabou ou parou, e a interface diz "sem medição".
+- [x] **A ponte** (`fps:read`, com a chave validada) e o **cartão de
+      desempenho** — o selo "Planeado" do FPS deu lugar à medição real, com
+      o valor e a média e a explicação da fonte.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **938 testes verdes** (923 → 938, mais 15 do
+  leitor de FPS);
+- o canal real: nas corridas de teste o renderizador imprimiu
+  `trace:fps:wglSwapBuffers @ approx 15.86fps, total 16.52fps` — o número
+  que a interface mostra é esse, não uma estimativa;
+- na interface: o cartão de desempenho do R.E.P.O. mostrou
+  **"26,3 FPS agora · média 20,3"** a partir de um registo real do canal;
+- a leitura persiste entre fotogramas e deixa de valer sem eles (testado).
+
+### Fora do escopo desta fase — o limite, medido e declarado
+
+Numa máquina com o **cliente da Steam aberto e autenticado**, o jogo
+relança-se através do cliente (é o desenho da Steam: o
+`RestartAppIfNecessary` do Steamworks manda o jogo correr pelo cliente) e
+a saída do renderizador deixa de ser do launcher — passa a ir pelo tubo do
+cliente. Nesse estado o `fps:read` devolve `null` e a interface diz *"sem
+medição: o launcher lê o FPS do renderizador nos jogos que abre pelo
+Proton"*, em vez de inventar um número. Medir aí exigiria capturar a saída
+do processo do cliente, que é ambiente do utilizador — e não faremos.

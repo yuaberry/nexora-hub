@@ -8,7 +8,7 @@
  */
 
 import { app, dialog, protocol } from 'electron';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { LocalLibrary } from './db.js';
 import { LocalGameRunner } from '@nexora/runner';
 import { packageRoot, resolveConfig, hasRendererBuild } from './config.js';
@@ -175,7 +175,7 @@ function bootstrap(): void {
   );
   vigilancia.start();
   observador.start();
-  registerWatchIpc(observador);
+  registerWatchIpc(observador, dirname(config.databasePath));
 
   // Plugins: o registo dos plugin ativos, no disco do utilizador. O plugin
   // de origem é instalado no primeiro arranque — e daí em diante o utilizador
@@ -184,7 +184,7 @@ function bootstrap(): void {
   ensureBuiltinPlugin(plugins, new Date().toISOString());
   registerPluginsIpc(plugins);
 
-  registerIpc({ library, runner, appInfo: appInfo() });
+  registerIpc({ library, runner, appInfo: appInfo(), dataDir: dirname(config.databasePath) });
 
   // Fontes e downloads: registro + fila, criados a partir da biblioteca local.
   registerDownloadsIpc(library);

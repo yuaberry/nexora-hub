@@ -154,6 +154,7 @@ const api: DesktopApi = {
   watch: {
     // O que o launcher vê a correr (o jogo medido pelo observador).
     running: () => ipcRenderer.invoke('watch:running') as Promise<readonly { readonly gameId: string; readonly title: string; readonly startedAt: string; readonly seconds: number }[]>,
+    fps: (gameKey) => ipcRenderer.invoke('fps:read', gameKey) as Promise<{ readonly current: number; readonly average: number } | null>,
     // Aviso quando uma sessão começa ou acaba (o '' é o fim).
     onChange: (callback: (gameKey: string) => void) => {
       const listener = (_event: unknown, gameKey: unknown): void => {

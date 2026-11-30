@@ -12,8 +12,10 @@ import { accessSync, constants } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
+import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { processTableHas } from './session-watch.js';
 import { hasVulkan13 } from './proton.js';
+import { fpsDebugChannel, fpsLogPath } from './fps-log.js';
 import { app, globalShortcut, ipcMain } from 'electron';
 import { LocalGameRunner, resolveLaunchPlan, type LaunchContext } from '@nexora/runner';
 import { DEFAULT_API_BASE_URL } from './config.js';
@@ -208,12 +210,15 @@ const CLIENTE_ESPERA_MS = 75_000;
  * da espera. Se o jogo abrir entretanto, o observador já mede a sessão — e o
  * caminho oficial (o cliente, com o online) continua a ser o preferido.
  */
-async function fallbackSeNaoAbrir(game: {
-  readonly externalKey: string;
-  readonly installPath: string | null;
-  readonly executablePath: string | null;
-  readonly steamAppId: string | null;
-}): Promise<void> {
+async function fallbackSeNaoAbrir(
+  game: {
+    readonly externalKey: string;
+    readonly installPath: string | null;
+    readonly executablePath: string | null;
+    readonly steamAppId: string | null;
+  },
+  dataDir: string,
+): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, CLIENTE_ESPERA_MS));
   const executavel =
     game.executablePath !== null && game.installPath !== null
@@ -232,17 +237,28 @@ async function fallbackSeNaoAbrir(game: {
     return;
   }
   prepareProtonPrefix(escolha.prefix);
+  // O FPS medido: o renderizador do jogo diz o que o ecrã mostrou. O canal
+  // de depuração é acrescentado ao ambiente (nunca estragando o que já lá
+  // está) e a saída vai para um ficheiro do launcher — nunca para o da loja.
+  const ambienteJogo = protonGameEnv();
+  const fpsJogo = fpsLogPath(dataDir, game.externalKey);
+  mkdirSync(dirname(fpsJogo), { recursive: true });
+  const fdJogo = openSync(fpsJogo, 'w');
   spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
     detached: true,
-    stdio: 'ignore',
+    stdio: ['ignore', fdJogo, fdJogo],
     cwd: game.installPath ?? undefined,
     env: {
-      ...protonGameEnv(),
+      ...ambienteJogo,
+      WINEDEBUG: fpsDebugChannel(ambienteJogo['WINEDEBUG']),
       STEAM_COMPAT_DATA_PATH: escolha.prefix,
       STEAM_COMPAT_CLIENT_INSTALL_PATH: steamClientRoot(),
       ...(game.steamAppId === null ? {} : { SteamAppId: game.steamAppId, STEAM_COMPAT_APP_ID: game.steamAppId }),
     },
   }).unref();
+  // O descritor é do processo principal, não do jogo: o filho ficou com a
+  // sua cópia e este pode fechar-se.
+  closeSync(fdJogo);
 }
 
 /** Limites de validação dos argumentos do renderer. */
@@ -291,11 +307,13 @@ export interface IpcDependencies {
   readonly library: LocalLibrary;
   readonly runner: LocalGameRunner;
   readonly appInfo: AppInfoView;
+  /** A pasta de dados do launcher (onde os registos de FPS vivem). */
+  readonly dataDir: string;
 }
 
 /** Regista todos os canais do IPC. */
 export function registerIpc(dependencies: IpcDependencies): void {
-  const { library, runner, appInfo } = dependencies;
+  const { library, runner, appInfo, dataDir } = dependencies;
 
   ipcMain.handle('app:info', () => appInfo);
 
@@ -492,7 +510,7 @@ export function registerIpc(dependencies: IpcDependencies): void {
       // E se o cliente não abrir o jogo (driver, prefixo, actualização), o
       // launcher corre-o pela camada que lhe corresponde — quem carregou em
       // Jogar joga, não fica à espera de uma janela que não vem.
-      void fallbackSeNaoAbrir(game);
+      void fallbackSeNaoAbrir(game, dataDir);
       return {
         ok: true,
         sessionId: `cliente-${game.externalKey}`,
@@ -525,12 +543,23 @@ export function registerIpc(dependencies: IpcDependencies): void {
           // Um prefixo que ficou a meio da construção é reconstruído: o jogo
           // morreria com *No displays available* e um `Error while copying`.
           prepareProtonPrefix(escolha.prefix);
+          // O FPS medido: o renderizador do jogo diz o que o ecrã mostrou.
+          // O canal de depuração é acrescentado ao ambiente (nunca estragando
+          // o que já lá está) e a saída vai para um ficheiro do launcher —
+          // nunca para o da loja, e nunca para o ecrã do utilizador.
+          const ambiente = protonGameEnv();
+          const fpsPath = fpsLogPath(dataDir, game.externalKey);
+          mkdirSync(dirname(fpsPath), { recursive: true });
+          const fpsFd = openSync(fpsPath, 'w');
           spawn(join(escolha.tool.dir, 'proton'), ['run', executavel], {
             detached: true,
-            stdio: 'ignore',
+            // O canal de depuração do Wine escreve no **stdout** do jogo:
+            // as duas saídas vizinhas vão para o ficheiro do launcher.
+            stdio: ['ignore', fpsFd, fpsFd],
             cwd: game.installPath,
             env: {
-              ...protonGameEnv(),
+              ...ambiente,
+              WINEDEBUG: fpsDebugChannel(ambiente['WINEDEBUG']),
               // O prefixo escolhido (o do jogo quando a ferramenta que o criou
               // é a que corre; um novo, ao lado, quando não é).
               STEAM_COMPAT_DATA_PATH: escolha.prefix,
@@ -541,6 +570,9 @@ export function registerIpc(dependencies: IpcDependencies): void {
                 : { SteamAppId: game.steamAppId, STEAM_COMPAT_APP_ID: game.steamAppId }),
             },
           }).unref();
+          // O descritor é do processo principal, não do jogo: o filho ficou
+          // com a sua cópia e este pode fechar-se.
+          closeSync(fpsFd);
           // Quando o jogo aparece, o prefixo fica confirmado para a próxima
           // vez (um prefixo interrompido nunca volta a ser usado).
           void esperarProcesso(basename(executavel), 4_000).then((apareceu) => {

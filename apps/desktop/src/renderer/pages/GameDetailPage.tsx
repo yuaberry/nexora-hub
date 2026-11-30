@@ -260,7 +260,7 @@ export function GameDetailPage({
 
       {/* Leituras reais do sistema: o cartão mede enquanto a página está
           aberta — o jogo a correr é quando ele mais interessa. */}
-      <PerformanceCard label={t('perf.whilePlaying')} />
+      <PerformanceCard label={t('perf.whilePlaying')} gameKey={game.externalKey} />
     </div>
   );
 }

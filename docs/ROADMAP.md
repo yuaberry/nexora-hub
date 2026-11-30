@@ -2551,3 +2551,25 @@ convida amigos, mede o FPS). O online do R.E.P.O. precisa de uma sessão
 genuinemente licenciada, sem ferramentas de desbloqueio ligadas — e isso
 é uma escolha da máquina e da conta, não uma funcionalidade do hub.
 
+### O relatório para os criadores do jogo (2026-11-29)
+
+Preparado e entregue ao utilizador: `/tmp/opencode/relatorio-semiwork.md` —
+em inglês (a língua da semiwork), com o excerto real do `Player.log`
+(`OperationResponse 230: ReturnCode: 32755 (Parameter invalid)` do
+NameServer do Photon), o ambiente (Linux/Proton GE-Proton11-6, sessão
+aberta com `Steam - User ID: 76561199807308807`), o que foi testado (as
+duas vias de arranque, ficheiros verificados, sem mods, conta online) e
+três perguntas directas: a conta está marcada? há forma de limpar a marca
+(com a prova da compra genuína)? se não é a conta, o que mais o backend
+verifica?
+
+Os canais oficiais para onde vai: o fio *"Custom Authentication Failed"*
+(`steamcommunity.com/app/3241660/discussions/0/806849453058225010/`), o
+Discord oficial (`discord.gg/wAbuAvNcvW`) e o suporte da loixa. Os anexos
+indicados: o `Player.log` completo e a pasta de relatórios de crash.
+
+A causa mais provável nesta máquina está escrita com honestidade no ficheiro
+(a sessão da Steam corre com o kit `SLSsteam` injectado), e a alternativa
+que resolve de facto também: uma sessão genuinamente licenciada, sem
+ferramentas de desbloqueio ligadas.
+

@@ -2211,3 +2211,29 @@ consegue abri-lo (o DXVK exige Vulkan 1.3 e a Intel HD 4400 dá 1.2; a NVIDIA
 Kepler com driver 470 também fica no 1.2), por isso o jogo corre pelo
 launcher — e a Steam não regista *Jogando*. O hub prova a sua própria
 presença (Fase 24); a do cliente depende do hardware, não do launcher.
+
+### Teste online do R.E.P.O. — medido, bloqueado pela sessão da Steam
+
+O jogo corre e a rede chega lá: com a interface do jogo conduzida pelo
+teclado, o R.E.P.O. ligou-se ao **ns.photonengine.io:27000** com
+**rtt = 212 ms** — o caminho de rede funciona. A paragem está na
+autenticação:
+
+- `Getting Steam Auth Ticket...` → `OperationResponse 230:
+  ReturnCode: 32755 (Parameter invalid)` →
+  `Disconnected from server for reason CustomAuthenticationFailed`;
+- a causa medida: o **cliente da Steam desta máquina não está ligado aos
+  servidores da Valve** — em 12 s de observação, zero ligações externas
+  (só `127.0.0.1`, os tubos internos com o `steamwebhelper`). Sem sessão
+  viva, o bilhete de autenticação não valida e oonline recusa;
+- consequência directa: **não há ícone verde na Steam** nesta máquina —
+  a presença *"Jogando"* do cliente precisa de o cliente estar online e
+  de ser ele a abrir o jogo (o que o DXVK não permite aqui, sem Vulkan
+  1.3). A presença do **hub** está provada (Fase 24); a do cliente
+  depende do estado da sessão, não do launcher.
+
+O que o launcher já provou neste capítulo: abre o jogo em 1 227 ms,
+mede a sessão longa (1 127 s e a contar), o Steamworks inicializa com
+o utilizador real (`Steam - User ID: 76561199807308807`) e o Photon é
+alcançável.
+

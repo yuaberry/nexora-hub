@@ -2280,3 +2280,27 @@ depende do cliente da loja — que nesta máquina não consegue abrir o jogo
 (Fase 25). O convite do hub é o que a conta NEXORA entrega, e é o que está
 provado. O push em tempo real dos convites continua a ser passo seguinte
 (a lista actualiza-se a cada 15 s, e a interface diz-o).
+
+### Teste online — a segunda medição (2026-11-29, pelo cliente da loja)
+
+Com o cliente da Steam **ligado** (sessão aberta, `Steam - User ID:
+76561199807308807`, uma ligação viva a Valve) e com `PROTON_USE_WINED3D=1`
+no ambiente do cliente (o DXVK não corre sem Vulkan 1.3), o jogo abriu
+pelo cliente oficial — janela no ecrã, sem crash, menu alcançado. O
+resultado da autenticação foi **o mesmo**:
+
+- `Getting Steam Auth Ticket...` → `OperationResponse 230: ReturnCode:
+  32755 (Parameter invalid)` → `Disconnected from server for reason
+  CustomAuthenticationFailed` (rtt 194 ms — o caminho de rede chega ao
+  Photon);
+- a conclusão é medida, não suposta: o bilhete de autenticação desta
+  sessão não vale nos serviços online do jogo, **quer o jogo seja aberto
+  pelo launcher, quer pelo cliente** — a diferença entre os dois testes é
+  zero. A máquina tem a sessão da Steam sob um kit de contorno de DRM
+  (o `SLSsteam` no cliente), e é isso que os serviços rejeitam.
+
+O que isto significa para o launcher: o hub faz tudo o que lhe cabe —
+abre o jogo (1,2 s), mede a sessão, guarda os saves, convida amigos,
+mostra a presença. O online do jogo precisa de uma sessão genuína da
+Steam; contornar isso seria contornar a licença, e isso não se faz.
+

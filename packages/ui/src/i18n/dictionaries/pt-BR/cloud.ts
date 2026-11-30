@@ -16,6 +16,12 @@ export const cloud = {
   'cloud.inSync': 'Em sincronia com a nuvem.',
   'cloud.localAhead': 'A versão local está à frente — envia-a.',
   'cloud.remoteAhead': 'A nuvem está à frente — restaura-a.',
+  'cloud.conflict.title': 'Os dois lados têm progresso diferente',
+  'cloud.conflict.hint': 'A versão local e a da nuvem partiram da mesma base e cada uma seguiu o seu caminho. Escolhe qual fica — a outra fica guardada nas versões.',
+  'cloud.conflict.keepLocal': 'Ficar com a minha (local)',
+  'cloud.conflict.takeRemote': 'Usar a da nuvem',
+  'cloud.conflict.keptLocal': 'Ficou a versão {revision} — a nuvem agora tem o teu progresso.',
+  'cloud.conflict.tookRemote': 'A versão {revision} da nuvem foi restaurada — um snapshot de segurança ficou guardado.',
   'cloud.diverged': 'As duas versões divergem: escolhe qual fica.',
   'cloud.hint': 'Restaurar cria um snapshot local de segurança antes de tocar na pasta — nada se perde.',
 } as const;

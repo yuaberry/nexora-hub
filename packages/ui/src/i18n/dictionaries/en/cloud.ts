@@ -16,6 +16,12 @@ export const cloud = {
   'cloud.inSync': 'In sync with the cloud.',
   'cloud.localAhead': 'The local version is ahead — upload it.',
   'cloud.remoteAhead': 'The cloud is ahead — restore it.',
+  'cloud.conflict.title': 'Both sides have different progress',
+  'cloud.conflict.hint': 'The local and cloud versions started from the same base and each went its own way. Choose which one stays — the other is kept in the versions.',
+  'cloud.conflict.keepLocal': 'Keep mine (local)',
+  'cloud.conflict.takeRemote': 'Use the cloud one',
+  'cloud.conflict.keptLocal': 'Version {revision} stays — the cloud now has your progress.',
+  'cloud.conflict.tookRemote': 'Cloud version {revision} was restored — a safety snapshot is kept.',
   'cloud.diverged': 'The two versions diverged: choose which one stays.',
   'cloud.hint': 'Restoring creates a local safety snapshot before touching the folder — nothing is lost.',
 } as const;

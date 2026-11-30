@@ -2304,3 +2304,42 @@ abre o jogo (1,2 s), mede a sessão, guarda os saves, convida amigos,
 mostra a presença. O online do jogo precisa de uma sessão genuína da
 Steam; contornar isso seria contornar a licença, e isso não se faz.
 
+## Fase 27 — O conflito de saves: as duas versões e a escolha (2026-11-29)
+
+### Entregue
+
+- [x] **A regra pura** (`packages/core/src/social/conflict.ts`) — o que um
+      conflito permite escolher: cada escolha existe quando o lado respectivo
+      existe (não se oferece "ficar com a minha" a quem não tem versão
+      local), e as versões viajam com a escolha para a interface mostrar.
+      Mora no núcleo porque o renderer a precisa e o renderer nunca importa
+      módulos do Node — 5 testes.
+- [x] **O peso de cada versão** — o estado de sincronização passou a levar os
+      bytes dos dois lados (o save de 40 kB mostra *40 kB*, não *0,0 GB*).
+- [x] **O painel do conflito** (`CloudSavesCard`) — quando a decisão é
+      `diverged`, as duas versões mais recentes lado a lado (revisão,
+      rótulo, peso e data de cada lado) e duas acções concretas:
+      **Ficar com a minha (local)** (envia a versão local, com a revisão e
+      o checksum dela) e **Usar a da nuvem** (restaura — e o processo
+      principal cria o snapshot de segurança *antes*, como sempre).
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **923 testes verdes** (918 → 923);
+- conflito criado com honestidade, pela rota real: o snapshot local (rev
+  37) subiu à nuvem e um **segundo dispositivo** escreveu a mesma revisão
+  37 com outro checksum — a decisão passou a `diverged`;
+- na interface: o painel *"Os dois lados têm progresso diferente"* com as
+  duas versões (#37 local · #37 nuvem, com pesos e datas) e os dois botões;
+- ao escolher **Usar a da nuvem**: o ficheiro do segundo dispositivo
+  apareceu na pasta de saves, os ficheiros do jogo ficaram intactos, o
+  snapshot local de segurança *"antes de restaurar da nuvem"* (rev 38) foi
+  criado **antes** da restauração, e o estado passou a `local-ahead` (há
+  progresso local novo para enviar — a interface continua honesta);
+- o ficheiro de teste foi removido no fim; nada da Steam foi apagado.
+
+### Fora do escopo desta fase (deliberadamente)
+
+Resolver o conflito sozinho (escolher em silêncio perderia o progresso de
+um dos lados) e fundir as duas versões — um save não se funde: é o
+progresso de quem joga, e a escolha é dele.

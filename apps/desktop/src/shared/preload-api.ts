@@ -1154,8 +1154,8 @@ export interface DesktopApi {
      */
     readonly cloudStatus: (gameKey: string, token: string) => Promise<{
       readonly ok: boolean;
-      readonly local?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[];
-      readonly remote?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[];
+      readonly local?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly sizeBytes: number; readonly createdAt: string }[];
+      readonly remote?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly sizeBytes: number; readonly createdAt: string }[];
       readonly decision?: string;
       readonly message?: string;
     }>;

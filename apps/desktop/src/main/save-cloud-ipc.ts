@@ -30,8 +30,8 @@ export function registerSaveCloudIpc(
   // O estado de sincronização de um jogo (os dois lados e a decisão).
   ipcMain.handle('saves:cloudStatus', async (_event, gameKey: unknown, token: unknown): Promise<{
     readonly ok: boolean;
-    readonly local?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[];
-    readonly remote?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly createdAt: string }[];
+    readonly local?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly sizeBytes: number; readonly createdAt: string }[];
+    readonly remote?: readonly { readonly id: string; readonly label: string; readonly revision: number; readonly sizeBytes: number; readonly createdAt: string }[];
     readonly decision?: string;
     readonly message?: string;
   }> => {
@@ -48,12 +48,15 @@ export function registerSaveCloudIpc(
         id: record.id,
         label: record.label,
         revision: record.revision,
+        // O tamanho: a interface mostra o peso de cada versão no conflito.
+        sizeBytes: record.sizeBytes,
         createdAt: record.createdAt,
       })),
       remote: status.value.remote.map((entry) => ({
         id: entry.id,
         label: entry.label,
         revision: entry.revision,
+        sizeBytes: entry.sizeBytes,
         createdAt: entry.createdAt,
       })),
       decision: status.value.decision ?? undefined,

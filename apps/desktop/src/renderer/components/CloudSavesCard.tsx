@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, useInterface } from '@nexora/ui';
 import { accessToken } from '../lib/api.js';
+import { conflictChoices } from '@nexora/core';
+
+/** Bytes em unidades legíveis — um save de 40 kB não é "0,0 GB". */
+function readableBytes(bytes: number): string {
+  if (bytes < 1_000) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1_000_000) {
+    return `${Math.round(bytes / 1_000)} kB`;
+  }
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** Data e hora curtas, no idioma da interface. */
+function shortDate(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso));
+}
 
 /**
  * Saves na nuvem — o progresso com a conta, nos dois sentidos.
@@ -21,6 +38,8 @@ interface SaveSide {
   readonly id: string;
   readonly label: string;
   readonly revision: number;
+  /** Bytes da versão — o peso que o conflito mostra. */
+  readonly sizeBytes: number;
   readonly createdAt: string;
 }
 
@@ -30,6 +49,7 @@ interface CloudState {
   readonly remote: readonly SaveSide[];
   readonly decision: string | null;
 }
+
 
 export function CloudSavesCard({ gameKey }: { readonly gameKey: string }): ReactNode {
   const { t, locale } = useInterface();
@@ -45,7 +65,11 @@ export function CloudSavesCard({ gameKey }: { readonly gameKey: string }): React
     }
     const result = await api.saves.cloudStatus(gameKey, token);
     setState(result.ok
-      ? { local: result.local ?? [], remote: result.remote ?? [], decision: result.decision ?? null }
+      ? {
+          local: (result.local ?? []).map((item) => ({ ...item, sizeBytes: item.sizeBytes ?? 0 })),
+          remote: (result.remote ?? []).map((item) => ({ ...item, sizeBytes: item.sizeBytes ?? 0 })),
+          decision: result.decision ?? null,
+        }
       : null);
   }, [api, gameKey]);
 
@@ -71,6 +95,16 @@ export function CloudSavesCard({ gameKey }: { readonly gameKey: string }): React
 
   const token = accessToken();
 
+  // O conflito: quando os dois lados têm progresso diferente, quem joga
+  // escolhe. A regra de *o que se pode escolher* é do domínio
+  // (`conflictChoices`) — cada escolha existe quando o lado respectivo
+  // existe, e aqui só se liga às pontes que já existem (enviar e restaurar,
+  // ambas com o snapshot de segurança do lado de cá).
+  const localLatest = (state?.local ?? [])[0];
+  const remoteLatest = (state?.remote ?? [])[0];
+  const choices = conflictChoices(localLatest, remoteLatest);
+  const emConflito = state?.decision === 'diverged' && choices.length > 1;
+
   const decisionLabel = state?.decision === null
     ? null
     : state?.decision === 'in-sync'
@@ -95,7 +129,60 @@ export function CloudSavesCard({ gameKey }: { readonly gameKey: string }): React
           <p className="nx-subtitle">{t('cloud.login')}</p>
         ) : (
           <>
-            <strong className="nx-subtitle">{t('cloud.localSide')}</strong>
+      {/* O conflito: os dois lados têm progresso diferente. As duas versões
+          lado a lado, e a escolha de quem joga — cada opção só existe quando
+          o lado respectivo existe (regra do domínio), e as duas passam pelas
+          pontes que já protegem o progresso (enviar leva a revisão e o
+          checksum locais; restaurar cria o snapshot de segurança antes). */}
+      {emConflito && localLatest !== undefined && remoteLatest !== undefined ? (
+        <div className="nx-stack">
+          <strong>{t('cloud.conflict.title')}</strong>
+          <span className="nx-subtitle">{t('cloud.conflict.hint')}</span>
+          <div className="hub-row" style={{ alignItems: 'stretch', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="nx-stack" style={{ flex: '1 1 12rem' }}>
+              <strong className="nx-subtitle">{t('cloud.localSide')}</strong>
+              <span>#{localLatest.revision} · {localLatest.label}</span>
+              <span className="nx-subtitle">{readableBytes(localLatest.sizeBytes)}</span>
+              <span className="nx-subtitle">{shortDate(localLatest.createdAt, locale)}</span>
+            </div>
+            <div className="nx-stack" style={{ flex: '1 1 12rem' }}>
+              <strong className="nx-subtitle">{t('cloud.remoteSide')}</strong>
+              <span>#{remoteLatest.revision} · {remoteLatest.label}</span>
+              <span className="nx-subtitle">{readableBytes(remoteLatest.sizeBytes)}</span>
+              <span className="nx-subtitle">{shortDate(remoteLatest.createdAt, locale)}</span>
+            </div>
+          </div>
+          <div className="hub-row">
+            {choices.some((choice) => choice.kind === 'keep-local') ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void run(
+                    () => (api === undefined ? Promise.resolve({ ok: false }) : api.saves.cloudUpload(gameKey, localLatest.id, token ?? '')),
+                    t('cloud.conflict.keptLocal', { revision: localLatest.revision }),
+                  );
+                }}
+              >
+                {t('cloud.conflict.keepLocal')}
+              </Button>
+            ) : null}
+            {choices.some((choice) => choice.kind === 'take-remote') ? (
+              <Button
+                onClick={() => {
+                  void run(
+                    () => (api === undefined ? Promise.resolve({ ok: false }) : api.saves.cloudRestore(gameKey, remoteLatest.id, token ?? '')),
+                    t('cloud.conflict.tookRemote', { revision: remoteLatest.revision }),
+                  );
+                }}
+              >
+                {t('cloud.conflict.takeRemote')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <strong className="nx-subtitle">{t('cloud.localSide')}</strong>
             {state === null ? (
               <p className="nx-subtitle">{t('common.loading')}</p>
             ) : state.local.length === 0 ? (

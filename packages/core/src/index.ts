@@ -25,6 +25,7 @@ export * from './importers/vdf.js';
 export * from './importers/steam.js';
 export * from './social/friends.js';
 export * from './gamepad.js';
+export * from './controls/remap.js';
 export * from './social/conflict.js';
 export * from './social/invites.js';
 export * from './social/presence.js';

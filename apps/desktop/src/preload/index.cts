@@ -194,6 +194,14 @@ const api: DesktopApi = {
     cloudRestore: (gameKey, cloudId, token) => ipcRenderer.invoke('saves:cloudRestore', gameKey, cloudId, token) as Promise<{ readonly ok: boolean; readonly revision?: number; readonly message?: string }>,
     cloudDelete: (cloudId, token) => ipcRenderer.invoke('saves:cloudDelete', cloudId, token) as Promise<{ readonly ok: boolean; readonly message?: string }>,
   },
+  controls: {
+    layouts: () => ipcRenderer.invoke('controls:layouts') as Promise<{ readonly ok: boolean; readonly layouts: readonly { readonly code: string; readonly description: string }[]; readonly current: string | null }>,
+    layout: (gameKey) => ipcRenderer.invoke('controls:layout', gameKey) as Promise<{ readonly ok: boolean; readonly layout: string | null; readonly message?: string }>,
+    setLayout: (gameKey, layout) => ipcRenderer.invoke('controls:setLayout', gameKey, layout) as Promise<{ readonly ok: boolean; readonly message?: string }>,
+    battery: () => ipcRenderer.invoke('controls:battery') as Promise<{ readonly ok: boolean; readonly percent: number | null; readonly charging: boolean; readonly available: boolean }>,
+    remap: (gameKey) => ipcRenderer.invoke('controls:remap', gameKey) as Promise<{ readonly ok: boolean; readonly remap?: { readonly config: { readonly enabled: boolean; readonly bindings: readonly { readonly code: number; readonly kind: 'button' | 'axis'; readonly direction?: -1 | 1; readonly key: number }[] }; readonly gamepadConnected: boolean; readonly gamepadPath: string | null; readonly blockedBy: string | null }; readonly message?: string }>,
+    setRemap: (gameKey, config) => ipcRenderer.invoke('controls:setRemap', gameKey, config) as Promise<{ readonly ok: boolean; readonly message?: string }>,
+  },
   window: {
     setFullScreen: (value) => ipcRenderer.invoke('window:setFullScreen', value) as Promise<{ readonly ok: boolean; readonly fullScreen: boolean }>,
   },

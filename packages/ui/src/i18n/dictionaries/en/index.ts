@@ -14,6 +14,7 @@ import { family } from './family.js';
 import { official } from './official.js';
 import { steam } from './steam.js';
 import { friends } from './friends.js';
+import { controls } from './controls.js';
 import { perf } from './perf.js';
 import { optimizer } from './optimizer.js';
 import { chat } from './chat.js';
@@ -59,6 +60,7 @@ export const en = {
   ...official,
   ...steam,
   ...friends,
+  ...controls,
   ...perf,
   ...optimizer,
   ...chat,

@@ -91,6 +91,20 @@ export class LocalLibrary {
       );
     `);
 
+    // Configuração por jogo (o layout de teclado, o remap do comando): uma
+    // linha por jogo e chave. Nasce separada da tabela dos jogos porque as
+    // configurações são dos jogos do utilizador, e uma coluna a mais por
+    // configuração encheria a tabela de nulos.
+    this.db.exec(`
+      create table if not exists game_settings (
+        game_key text not null,
+        key text not null,
+        value text not null,
+        updated_at text not null,
+        primary key (game_key, key)
+      );
+    `);
+
     // Migração idempotente: bases criadas antes do appid ganham a coluna sem
     // perder o que já lá está (o tempo jogado e os favoritos). Nas bases
     // novas a coluna já vem do `create table` acima, e o ALTER falha com
@@ -217,6 +231,30 @@ export class LocalLibrary {
       .prepare('update games set save_path = ?, updated_at = ? where external_key = ?')
       .run(savePath, new Date().toISOString(), externalKey);
     return this.byExternalKey(externalKey);
+  }
+
+  /**
+   * Lê uma configuração do jogo (ou `null` quando não há).
+   *
+   * A configuração vive fora da tabela dos jogos: uma linha por jogo e
+   * chave, e nada de coluna a mais por funcionalidade.
+   */
+  getSetting(externalKey: string, key: string): string | null {
+    const row = this.db
+      .prepare('select value from game_settings where game_key = ? and key = ?')
+      .get(externalKey, key) as { value?: unknown } | undefined;
+    return typeof row?.value === 'string' ? row.value : null;
+  }
+
+  /** Grava uma configuração do jogo (gravar duas vezes não duplica). */
+  setSetting(externalKey: string, key: string, value: string): void {
+    this.db
+      .prepare(
+        `insert into game_settings (game_key, key, value, updated_at)
+         values (?, ?, ?, ?)
+         on conflict (game_key, key) do update set value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .run(externalKey, key, value, new Date().toISOString());
   }
 
   /** Cria ou actualiza uma entrada (sincronizar duas vezes não duplica). */

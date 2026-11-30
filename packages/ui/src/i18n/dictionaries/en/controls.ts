@@ -1,0 +1,21 @@
+/** Dicionário PT-BR — controlos: bateria, teclado e comando. */
+export const controls = {
+  'controls.title': 'Controls',
+  'controls.battery': 'Battery',
+  'controls.battery.charging': 'Charging',
+  'controls.battery.discharging': 'On battery',
+  'controls.battery.none': 'No battery on this machine (or no reading).',
+  'controls.battery.hint': 'The reading comes from the system (/sys/class/power_supply): a desktop has no battery, and the interface says so instead of inventing a percentage.',
+  'controls.layout': 'Keyboard for this game',
+  'controls.layout.system': 'The system one (do not change)',
+  'controls.layout.current': 'Now: {layout}',
+  'controls.layout.unknown': 'No reading of the system keyboard.',
+  'controls.layout.hint': 'The launcher applies the layout when the game opens and restores what was there when it closes.',
+  'controls.layout.saved': 'Layout saved for this game.',
+  'controls.layout.cleared': 'The game now uses the system keyboard.',
+  'controls.remap': 'Gamepad to keyboard (remap)',
+  'controls.remap.state': 'Gamepad',
+  'controls.remap.connected': 'Connected',
+  'controls.remap.notConnected': 'None connected',
+  'controls.remap.boundary': 'The gamepad reading and the translation are done; emitting the keys needs two things this machine does not give yet — the account in the \'input\' group (reading the events) and a native dependency to create the virtual device (emitting). Until then there is no editor: nothing is offered without working.',
+} as const;

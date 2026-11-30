@@ -819,6 +819,20 @@ export interface DesktopApi {
     /** Pede o ecrã inteiro (o modo sofá); a devolução diz o que a janela fez. */
     readonly setFullScreen: (value: boolean) => Promise<{ readonly ok: boolean; readonly fullScreen: boolean }>;
   };
+  readonly controls: {
+    /** Os layouts de teclado que esta máquina tem, e o activo. */
+    readonly layouts: () => Promise<{ readonly ok: boolean; readonly layouts: readonly { readonly code: string; readonly description: string }[]; readonly current: string | null }>;
+    /** O layout guardado de um jogo (ou `null`). */
+    readonly layout: (gameKey: string) => Promise<{ readonly ok: boolean; readonly layout: string | null; readonly message?: string }>;
+    /** Guarda o layout de um jogo (`null` apaga). */
+    readonly setLayout: (gameKey: string, layout: string | null) => Promise<{ readonly ok: boolean; readonly message?: string }>;
+    /** A bateria desta máquina (a leitura do sistema). */
+    readonly battery: () => Promise<{ readonly ok: boolean; readonly percent: number | null; readonly charging: boolean; readonly available: boolean }>;
+    /** O remap do comando de um jogo, com o que o sistema permite. */
+    readonly remap: (gameKey: string) => Promise<{ readonly ok: boolean; readonly remap?: { readonly config: { readonly enabled: boolean; readonly bindings: readonly { readonly code: number; readonly kind: 'button' | 'axis'; readonly direction?: -1 | 1; readonly key: number }[] }; readonly gamepadConnected: boolean; readonly gamepadPath: string | null; readonly blockedBy: string | null }; readonly message?: string }>;
+    /** Guarda a configuração do remap de um jogo. */
+    readonly setRemap: (gameKey: string, config: unknown) => Promise<{ readonly ok: boolean; readonly message?: string }>;
+  };
   readonly diagnostics: {
     /**
      * O relatório de diagnóstico — leituras reais (disco, carga, memória,

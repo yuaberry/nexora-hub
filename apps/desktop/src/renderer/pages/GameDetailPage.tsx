@@ -16,6 +16,7 @@ import { AboutSection } from '../components/AboutSection.js';
 import { GameImage } from '../components/GameImage.js';
 import { CloudSavesCard } from '../components/CloudSavesCard.js';
 import { InviteFriendsCard } from '../components/InviteFriendsCard.js';
+import { ControlsCard } from '../components/ControlsCard.js';
 import { CoverSection } from '../components/CoverSection.js';
 import type { SaveSnapshotView } from '../../shared/preload-api.js';
 import type { LaunchResultView } from '../../shared/preload-api.js';
@@ -237,6 +238,9 @@ export function GameDetailPage({
 
       {/* Convidar amigos: o convite aponta para este jogo e vale 5 minutos. */}
       <InviteFriendsCard gameId={game.externalKey} gameTitle={game.title} />
+
+      {/* Controlos: a bateria, o teclado deste jogo e o remap do comando. */}
+      <ControlsCard gameKey={game.externalKey} />
 
       <CommunitySection gameId={game.externalKey} />
 

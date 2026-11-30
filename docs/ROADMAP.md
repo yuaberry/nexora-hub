@@ -2462,3 +2462,54 @@ O que o modo sofá **não** finge: não há amigos nem chat no overlay do sofá
 lido pelo browser — um comando que o sistema não expõe (drivers antigos)
 fica sem leitura, e a interface diz *"Sem comando — o teclado funciona na
 mesma"*.
+
+## Fase 31 — Controlos: bateria, teclado do jogo e remap (2026-11-29)
+
+### Entregue
+
+- [x] **A bateria** — a leitura do sistema estava feita (`/sys/class/
+      power_supply`); o cartão dos controlos mostra-a (a percentagem e o
+      estado), e **a vigia avisa** quando a bateria fica fraca e não está
+      a carregar — uma notificação do sistema, com o nome do jogo. Sem
+      bateria (um desktop), a vigia não finge.
+- [x] **O teclado do jogo** (`kbd-layout.ts`, `controls.ts`) — o jogo
+      guarda o layout que pede (a lista vem do sistema: 138 layouts reais,
+      lidos de `/usr/share/X11/xkb/symbols`); o launcher aplica-o **quando
+      o jogo começa** e repõe o que havia quando ele acaba — com o que
+      havia no início guardado uma vez, para que uma mudança do utilizador
+      a meio do jogo não seja sobrescrita. A configuração vive na base
+      local, numa tabela própria por jogo e chave.
+- [x] **O remap do comando** (`packages/core/src/controls/remap.ts`,
+      `apps/desktop/evdev.ts`) — a leitura e a tradução estão **feitas e
+      testadas**: o evdev lê os eventos do kernel, a distinção entre um
+      comando de jogo e um rato é pelas capacidades (o manípulo esquerdo
+      `ABS_X/ABS_Y` e os botões do padrão — um rato declara eixos, mas o
+      `ABS_MISC`), e o mapeamento é puro (zona morta, dois sentidos por
+      eixo, botão mantido = tecla mantida). 23 testes novos (13 do
+      mapeamento, 10 do evdev).
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **978 testes verdes** (951 → 978);
+- a bateria, ao vivo: **98 %, a carregar** — a leitura do kernel;
+- o teclado do jogo, ao vivo: com o layout `us` guardado no R.E.P.O., o
+  layout do sistema passou a `us` quando o jogo abriu e voltou a `br`
+  quando o jogo fechou (verificado nos dois estados);
+- os layouts: 138 lidos do sistema, com as descrições reais dos ficheiros
+  do XKB; aplicar um código inválido é recusado;
+- o remap: o detector correu contra os dispositivos **reais** desta
+  máquina e não confundiu nenhum rato (nem os botões de multimédia) com um
+  comando.
+
+### Fora do escopo desta fase — duas fronteiras medidas, não supostas
+
+O remap lê mas **não emite**, e a interface diz-o sem fingir:
+
+1. **a leitura** exige que a conta esteja no grupo `input` — nesta máquina
+   não está (`Permission denied` ao abrir `/dev/input/event*`), e a
+   fronteira é do sistema, não do launcher;
+2. **a emissão** exige criar um dispositivo virtual em `/dev/uinput`, o
+   que precisa de `ioctl` — que o Node puro não tem, e o projecto não tem
+   dependências nativas (a decisão sobre isso é fase própria do roadmap).
+
+Até lá não há editor de remap: nada é oferecido sem funcionar.

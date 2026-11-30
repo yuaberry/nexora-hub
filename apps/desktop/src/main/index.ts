@@ -32,6 +32,13 @@ import { registerWidgetIpc } from './widget-ipc.js';
 import { setWidgetSession } from './widget.js';
 import { setCurrentGame, setOverlayDataDir } from './overlay.js';
 import { registerDiagnosticsIpc } from './diagnostics-ipc.js';
+import { registerControlsIpc } from './controls-ipc.js';
+import {
+  aplicarLayoutDoJogo,
+  iniciarVigiaBateria,
+  pararVigiaBateria,
+  reporLayoutDoJogo,
+} from './controls.js';
 import { registerRemotePlayIpc } from './remote-play-ipc.js';
 import { registerScreensIpc } from './screens-ipc.js';
 import { registerTasksIpc } from './tasks-ipc.js';
@@ -151,10 +158,18 @@ function bootstrap(): void {
         // O renderer fica a saber: o painel de sessão e a presença dos amigos
         // acompanham o jogo — mesmo quando foi o cliente da loja a abri-lo.
         mainWindow?.webContents.send('watch:changed', target.gameId);
+        // O teclado do jogo: se o jogo tem um layout guardado, ele passa a
+        // valer — e o que havia antes fica guardado para ser devolvido.
+        aplicarLayoutDoJogo(biblioteca, target.gameId);
+        // A bateria: quem joga na bateria merece saber o que tem.
+        iniciarVigiaBateria(target.title);
       },
       onEnd: (target, seconds) => {
         mainWindow?.webContents.send('watch:changed', '');
         biblioteca?.addPlayedSeconds(target.gameId, seconds, new Date().toISOString());
+        // O teclado volta ao que era: o layout do jogo acaba com o jogo.
+        reporLayoutDoJogo();
+        pararVigiaBateria();
       },
     },
   );
@@ -233,6 +248,7 @@ function bootstrap(): void {
 
   // Diagnóstico: as leituras reais do sistema, num relatório com limiares.
   registerDiagnosticsIpc();
+  registerControlsIpc(biblioteca);
 
   // Widget de sessão: o Hudson que flutua sobre o jogo.
   registerWidgetIpc(runner);

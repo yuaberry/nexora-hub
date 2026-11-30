@@ -24,6 +24,7 @@ export * from './tasks-schema.js';
 export * from './wishlist-schema.js';
 export * from './family-schema.js';
 export * from './friends-schema.js';
+export * from './invites-schema.js';
 export * from './chat-schema.js';
 export * from './achievements-schema.js';
 export * from './types.js';

@@ -19,6 +19,7 @@ import { registerDownloadsIpc } from './downloads-ipc.js';
 import { registerSavesIpc } from './saves-ipc.js';
 import { registerOfficialImportIpc } from './official-ipc.js';
 import { registerFriendsIpc } from './friends-ipc.js';
+import { registerInvitesIpc } from './invites-ipc.js';
 import { registerTelemetryIpc } from './telemetry-ipc.js';
 import { registerOptimizerIpc } from './optimizer-ipc.js';
 import { registerChatIpc } from './chat-ipc.js';
@@ -202,6 +203,7 @@ function bootstrap(): void {
   // Amigos e presença: a API é a dona das regras; o launcher bate o coração
   // enquanto uma sessão de jogo dura.
   registerFriendsIpc();
+  registerInvitesIpc();
 
   // Telemetria: leituras reais do sistema (CPU, memória, temperaturas).
   registerTelemetryIpc();

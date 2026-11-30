@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, EmptyState, useInterface } from '@nexora/ui';
+import { Badge, Button, Card, EmptyState, useInterface, type Translator } from '@nexora/ui';
 import { accessToken } from '../lib/api.js';
-import type { FriendRequestView, FriendView, PresenceView } from '../../shared/preload-api.js';
+import type {
+  FriendRequestView,
+  FriendView,
+  GameInviteView,
+  InvitesListView,
+  PresenceView,
+} from '../../shared/preload-api.js';
 
 /**
  * Amigos — quem joga o quê.
@@ -10,6 +16,11 @@ import type { FriendRequestView, FriendView, PresenceView } from '../../shared/p
  * corre (a cada 30 s) e diz que parou quando a sessão acaba. Quem passou da
  * validade aparece offline — nada de "a jogar" fantasma. Só amigos vêem a
  * presença uns dos outros; a de um estranho não existe nesta API.
+ *
+ * Os **convites de jogo** vivem aqui: quem convida manda da página do jogo,
+ * quem recebe aceita (e o launcher abre o jogo) ou recusa. O convite vale
+ * 5 minutos — a validade é regra do servidor, e a interface mostra *expirou*
+ * em vez de esconder o convite.
  */
 
 /** Intervalo de actualização da lista (a validade do coração é 45 s). */
@@ -21,6 +32,7 @@ interface SocialState {
   readonly incoming: readonly FriendRequestView[];
   readonly outgoing: readonly FriendRequestView[];
   readonly presence: PresenceView | null;
+  readonly invites: InvitesListView | null;
 }
 
 export function FriendsPage({
@@ -43,12 +55,17 @@ export function FriendsPage({
       return;
     }
     const token = accessToken() ?? '';
-    const [list, presence] = await Promise.all([api.friends.list(token), api.friends.presence(token)]);
+    const [list, presence, invites] = await Promise.all([
+      api.friends.list(token),
+      api.friends.presence(token),
+      api.invites.list(token),
+    ]);
     setState({
       friends: list.ok ? list.friends ?? [] : [],
       incoming: list.ok ? list.incoming ?? [] : [],
       outgoing: list.ok ? list.outgoing ?? [] : [],
       presence: presence.ok ? presence : null,
+      invites,
     });
     if (!list.ok) {
       setMessage(list.message ?? t('error.generic'));
@@ -103,6 +120,51 @@ export function FriendsPage({
     [api, run],
   );
 
+  /**
+   * Aceita um convite — e abre o jogo.
+   *
+   * O convite carrega a chave do jogo na biblioteca de quem convidou; se o
+   * jogo não estiver instalado nesta máquina, a resposta é honesta: não há
+   * o que abrir. Quem aceitou vê a mensagem, não um silêncio — por isso a
+   * mensagem é escrita **depois** da escrita social (o `run` limparia o que
+   * a acção deixou).
+   */
+  const onInvite = useCallback(
+    (invite: GameInviteView, action: 'accept' | 'decline' | 'cancel') => {
+      const token = accessToken() ?? '';
+      void (async () => {
+        const result = (await api?.invites.respond(invite.id, action, token)) ?? { ok: false };
+        if (!result.ok) {
+          setMessage(result.message ?? t('error.generic'));
+          await reload();
+          return;
+        }
+        if (action !== 'accept') {
+          setMessage(null);
+          await reload();
+          return;
+        }
+        const games = (await api?.library.list()) ?? [];
+        // A chave da biblioteca é normalizada (minúsculas); a comparação
+        // ignora a caixa para que um caminho da loja (`…/common/REPO`)
+        // encontre o jogo na biblioteca local.
+        const game = games.find((entry) => entry.externalKey.toLowerCase() === invite.gameId.toLowerCase());
+        if (game === undefined) {
+          setMessage(t('invites.notInstalled'));
+          await reload();
+          return;
+        }
+        setMessage(t('invites.acceptedLaunch'));
+        const launched = await api?.runner.launch(game.id, token);
+        if (launched !== undefined && !launched.ok && 'reasonKey' in launched && launched.reasonKey === 'not-seen') {
+          setMessage(t('runner.session.notSeen'));
+        }
+        await reload();
+      })();
+    },
+    [api, reload, t],
+  );
+
   if (!signedIn) {
     return (
       <div className="nx-stack">
@@ -115,6 +177,8 @@ export function FriendsPage({
   const friends = state?.friends ?? [];
   const presenceByUser = new Map((state?.presence?.friends ?? []).map((entry) => [entry.userId, entry]));
   const onlineCount = friends.filter((friend) => presenceByUser.has(friend.userId)).length;
+  const invitesIncoming = state?.invites?.incoming ?? [];
+  const invitesOutgoing = state?.invites?.outgoing ?? [];
 
   return (
     <div className="nx-stack">
@@ -184,6 +248,59 @@ export function FriendsPage({
 
       <Card>
         <div className="nx-stack">
+          <div className="hub-row hub-row--between">
+            <strong>{t('invites.title')}</strong>
+            <span className="nx-subtitle">{t('invites.poll')}</span>
+          </div>
+          <span className="nx-subtitle">{t('invites.subtitle')}</span>
+          {invitesIncoming.length === 0 && invitesOutgoing.length === 0 ? (
+            <p className="nx-subtitle">{t('invites.empty')}</p>
+          ) : (
+            <div className="nx-stack">
+              {invitesIncoming.map((invite) => (
+                <div key={invite.id} className="hub-row hub-row--between">
+                  <div className="nx-stack">
+                    <span className="hub-break">
+                      {t('invites.from', { name: invite.displayName ?? invite.userId })}
+                    </span>
+                    <span className="nx-subtitle">
+                      {invite.gameTitle} · {inviteLabel(invite.status, t)}
+                      {invite.status === 'pending' ? ` · ${t('invites.expiresIn', { seconds: secondsLeft(invite.expiresAt) })}` : ''}
+                    </span>
+                  </div>
+                  {invite.status === 'pending' ? (
+                    <div className="hub-row">
+                      <Button variant="primary" onClick={() => void onInvite(invite, 'accept')}>
+                        {t('invites.accept')}
+                      </Button>
+                      <Button onClick={() => void onInvite(invite, 'decline')}>{t('invites.decline')}</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+              {invitesOutgoing.map((invite) => (
+                <div key={invite.id} className="hub-row hub-row--between">
+                  <div className="nx-stack">
+                    <span className="hub-break">
+                      {t('invites.to', { name: invite.displayName ?? invite.userId })}
+                    </span>
+                    <span className="nx-subtitle">
+                      {invite.gameTitle} · {inviteLabel(invite.status, t)}
+                      {invite.status === 'pending' ? ` · ${t('invites.expiresIn', { seconds: secondsLeft(invite.expiresAt) })}` : ''}
+                    </span>
+                  </div>
+                  {invite.status === 'pending' ? (
+                    <Button onClick={() => void onInvite(invite, 'cancel')}>{t('invites.cancel')}</Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <Card>
+        <div className="nx-stack">
           <strong>{t('friends.list')}</strong>
           {friends.length === 0 ? (
             <p className="nx-subtitle">{t('friends.empty')}</p>
@@ -229,5 +346,27 @@ function gameTitle(gameId: string): string {
     .pop()
     ?.replace(/[-_]+/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase()) ?? gameId;
+}
+
+/** O estado de um convite, como a interface o diz. */
+function inviteLabel(status: GameInviteView['status'], t: Translator): string {
+  switch (status) {
+    case 'expired':
+      return t('invites.expired');
+    case 'accepted':
+      return t('invites.accepted');
+    case 'declined':
+      return t('invites.declined');
+    case 'cancelled':
+      return t('invites.cancelled');
+    default:
+      return t('invites.pending');
+  }
+}
+
+/** Segundos que faltam para o convite expirar (nunca negativo). */
+function secondsLeft(expiresAt: string): number {
+  const left = Math.round((Date.parse(expiresAt) - Date.now()) / 1000);
+  return left > 0 ? left : 0;
 }
 

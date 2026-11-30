@@ -21,6 +21,7 @@ import type {
   OverlayData,
   TelemetrySampleView,
   SocialWriteResult,
+  InvitesListView,
   StoreCatalogResult,
   WishlistItemView,
   DesktopGameView,
@@ -207,6 +208,11 @@ const api: DesktopApi = {
     remove: (userId, token) => ipcRenderer.invoke('friends:remove', userId, token) as Promise<SocialWriteResult>,
     presence: (token) => ipcRenderer.invoke('friends:presence', token) as Promise<PresenceView>,
     heartbeat: (gameId, token) => ipcRenderer.invoke('friends:heartbeat', gameId, token) as Promise<SocialWriteResult>,
+  },
+  invites: {
+    list: (token) => ipcRenderer.invoke('invites:list', token) as Promise<InvitesListView>,
+    send: (friendId, gameId, gameTitle, token) => ipcRenderer.invoke('invites:send', friendId, gameId, gameTitle, token) as Promise<SocialWriteResult>,
+    respond: (inviteId, action, token) => ipcRenderer.invoke('invites:respond', inviteId, action, token) as Promise<SocialWriteResult>,
   },
   recommend: {
     similar: (gameId) => ipcRenderer.invoke('recommend:similar', gameId) as Promise<RecommendationsView>,

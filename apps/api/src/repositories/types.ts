@@ -475,6 +475,49 @@ export interface FriendsRepository {
   readonly removeFriendship: (userId: string, friendId: string) => Promise<boolean>;
 }
 
+/** Um convite de jogo, como a base o guarda. */
+export interface GameInviteRecord {
+  readonly id: string;
+  readonly fromUserId: string;
+  readonly toUserId: string;
+  readonly gameId: string;
+  readonly gameTitle: string;
+  readonly status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly respondedAt: Date | null;
+}
+
+/** O que precisa um convite para nascer. */
+export interface NewGameInviteInput {
+  readonly id: string;
+  readonly fromUserId: string;
+  readonly toUserId: string;
+  readonly gameId: string;
+  readonly gameTitle: string;
+  readonly expiresAt: Date;
+}
+
+export interface InvitesRepository {
+  /** Convites recebidos por um utilizador, do mais recente ao mais antigo. */
+  readonly listIncoming: (userId: string) => Promise<readonly GameInviteRecord[]>;
+  /** Convites enviados por um utilizador, do mais recente ao mais antigo. */
+  readonly listOutgoing: (userId: string) => Promise<readonly GameInviteRecord[]>;
+  /**
+   * Cria um convite, ou devolve `null` quando já há um pendente entre os
+   * dois (em qualquer direcção) — a base confirma antes do domínio, como nos
+   * pedidos de amizade: dois convites em paralelo passariam os dois pela
+   * regra pura.
+   */
+  readonly create: (input: NewGameInviteInput) => Promise<GameInviteRecord | null>;
+  /** Marca a resposta de um convite pendente (`null` quando não há o que responder). */
+  readonly respond: (
+    inviteId: string,
+    status: 'accepted' | 'declined' | 'cancelled',
+    now: Date,
+  ) => Promise<GameInviteRecord | null>;
+}
+
 export interface PresenceRepository {
   /** Grava (ou substitui) o coração de um utilizador. */
   readonly heartbeat: (input: { userId: string; gameId: string | null; at: Date; expiresAt: Date }) => Promise<void>;
@@ -511,6 +554,7 @@ export interface Repositories {
   readonly wishlist: WishlistRepository;
   readonly family: FamilyRepository;
   readonly friends: FriendsRepository;
+  readonly invites: InvitesRepository;
   readonly presence: PresenceRepository;
   readonly chat: ChatRepository;
   readonly achievements: AchievementRepository;

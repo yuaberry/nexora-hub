@@ -2237,3 +2237,46 @@ mede a sessão longa (1 127 s e a contar), o Steamworks inicializa com
 o utilizador real (`Steam - User ID: 76561199807308807`) e o Photon é
 alcançável.
 
+## Fase 26 — Convites de jogo: *"vem jogar comigo"* (2026-11-29)
+
+### Entregue
+
+- [x] **Domínio** (`packages/core/src/social/invites.ts`) — a decisão pura:
+      só amigos recebem convite, ninguém convida a si mesmo, entre dois só há
+      **um** pendente, o convite tem **validade** (5 min — fora dela lê-se
+      `expired`) e só quem recebeu responde (quem enviou apenas cancela) —
+      17 testes.
+- [x] **API** (`game_invites`, `InvitesRepository` em memória e PostgreSQL,
+      migração `0012`) — `POST /friends/:userId/invites`,
+      `GET /invites`, e `accept`/`decline`/`cancel`. As mesmas regras correm
+      nos dois modos — 8 testes de rota.
+- [x] **Desktop** — `invites:list/send/respond` com os argumentos validados
+      (um `gameId` com espaços passava: corrigido e testado), o cartão
+      **Convidar amigos** na página do jogo e a secção **Convites** na página
+      de amigos, com a contagem decrescente da validade.
+- [x] **Aceitar abre o jogo** — o convite carrega a chave do jogo na
+      biblioteca; aceitar corre o runner (a comparação ignora a caixa, porque
+      a chave da biblioteca é normalizada) e, se o jogo não estiver na
+      máquina, a interface diz-o em vez de fingir.
+
+### Prova de execução real (2026-11-29)
+
+- `pnpm typecheck` limpo; **918 testes verdes** (mais 17 do domínio, 8 de
+  rota e 7 do IPC — 886 → 918);
+- API em PostgreSQL, ponta a ponta: duas contas → amizade → convite 201 →
+  o amigo lê o convite com o jogo e o nome → segundo pendente **409** →
+  estranho **403** → aceitar 200 → responder duas vezes **409** → recusar,
+  cancelar, sem sessão **401** — tudo com o código esperado;
+- na interface (hub real, sem screenshots): a conta A enviou o convite pelo
+  cartão do jogo; a conta B viu *"Conta A convidou-o a jogar"* com
+  *R.E.P.O.* e *"Expira em N s"*; ao carregar em **Aceitar e jogar** apareceu
+  *"Convite aceite — a abrir o jogo."*, o convite passou a **Aceito** e o
+  observador mediu a sessão do R.E.P.O. (84 s) — o jogo abriu sozinho.
+
+### Fora do escopo desta fase (deliberadamente)
+
+O **convite da Steam** (o que abre o cliente e a lista de amigos da Steam)
+depende do cliente da loja — que nesta máquina não consegue abrir o jogo
+(Fase 25). O convite do hub é o que a conta NEXORA entrega, e é o que está
+provado. O push em tempo real dos convites continua a ser passo seguinte
+(a lista actualiza-se a cada 15 s, e a interface diz-o).

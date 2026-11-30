@@ -32,6 +32,7 @@ import { registerStatsRoutes } from './modules/stats/routes.js';
 import { registerFamilyRoutes } from './modules/family/routes.js';
 import { registerFamilyInviteRoutes } from './modules/family/invites.js';
 import { registerFriendsRoutes } from './modules/friends/routes.js';
+import { registerInvitesRoutes } from './modules/invites/routes.js';
 import { registerChatRoutes } from './modules/chat/routes.js';
 import { registerAchievementRoutes } from './modules/achievements/routes.js';
 import { registerCosmeticRoutes } from './modules/cosmetics/routes.js';
@@ -128,6 +129,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   registerFamilyRoutes(app, repositories);
   registerFamilyInviteRoutes(app, repositories);
   registerFriendsRoutes(app, repositories);
+  registerInvitesRoutes(app, repositories);
   registerChatRoutes(app, repositories);
   registerAchievementRoutes(app, repositories);
   registerCosmeticRoutes(app, repositories);

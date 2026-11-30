@@ -85,6 +85,13 @@
       "when": 1795742400000,
       "tag": "0011_cosmetics",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795742400001,
+      "tag": "0012_game_invites",
+      "breakpoints": true
     }
   ]
 }

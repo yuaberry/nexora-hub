@@ -478,6 +478,33 @@ export interface SocialWriteResult {
   readonly code?: string;
 }
 
+/**
+ * Um convite de jogo (vista do renderer).
+ *
+ * O `expired` é derivado da validade — a interface mostra *"expirou"*, não
+ * esconde o convite.
+ */
+export interface GameInviteView {
+  readonly id: string;
+  /** O outro lado do convite (quem convidou, ou quem foi convidado). */
+  readonly userId: string;
+  readonly displayName: string | null;
+  readonly gameId: string;
+  readonly gameTitle: string;
+  readonly status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
+  readonly createdAt: string;
+  readonly expiresAt: string;
+}
+
+/** O que a rota de convites devolve. */
+export interface InvitesListView {
+  readonly ok: boolean;
+  readonly incoming?: readonly GameInviteView[];
+  readonly outgoing?: readonly GameInviteView[];
+  readonly ttlSeconds?: number;
+  readonly message?: string;
+}
+
 /** Uma leitura de temperatura (vista do renderer). */
 export interface TemperatureReadingView {
   /** Chip do sensor (`coretemp`, `dell_smm`…). */
@@ -777,6 +804,14 @@ export interface DesktopApi {
     readonly presence: (token: string) => Promise<PresenceView>;
     /** Bate o coração da presença (o jogo em curso pode ser `null`). */
     readonly heartbeat: (gameId: string | null, token: string) => Promise<SocialWriteResult>;
+  };
+  readonly invites: {
+    /** Convites recebidos e enviados (exige conta). */
+    readonly list: (token: string) => Promise<InvitesListView>;
+    /** Convida um amigo para um jogo da biblioteca. */
+    readonly send: (friendId: string, gameId: string, gameTitle: string, token: string) => Promise<SocialWriteResult>;
+    /** Aceita, recusa ou cancela um convite. */
+    readonly respond: (inviteId: string, action: 'accept' | 'decline' | 'cancel', token: string) => Promise<SocialWriteResult>;
   };
   readonly diagnostics: {
     /**

@@ -2513,3 +2513,41 @@ O remap lê mas **não emite**, e a interface diz-o sem fingir:
    dependências nativas (a decisão sobre isso é fase própria do roadmap).
 
 Até lá não há editor de remap: nada é oferecido sem funcionar.
+
+### Teste online — a terceira medição e a causa (2026-11-29, pelo cliente oficial, sessão aberta)
+
+A experiência que faltava — o jogo lançado pelo **cliente oficial**, com a
+sessão do utilizador aberta (`Steam - User ID: 76561199807308807`, uma
+ligação viva a Valve) — deu o mesmo resultado das outras duas:
+
+- `Getting Steam Auth Ticket...` → `OperationResponse 230: ReturnCode:
+  32755 (Parameter invalid)` → `Disconnected from server for reason
+  CustomAuthenticationFailed` (rtt ≈ 200 ms: o caminho de rede chega ao
+  `ns.photonengine.io`);
+- ou seja: **a diferença entre abrir pelo launcher e abrir pelo cliente é
+  zero** — a rejeição não é do Photon, não é do cliente, e não é do
+  launcher: é do **backend de autenticação do próprio jogo**, que rejeita
+  o bilhete com `Failed(2): 'Invalid ticket'`.
+
+A investigação nos fios oficiais do jogo (comunidade Steam) confirma o
+diagnóstico e fecha a questão:
+
+- há utihos com **cópia genuína e cliente limpo** (sem mods, ficheiros
+  verificados, conta online, sem modo offline) com exactamente o mesmo
+  `ReturnCode: 32755 (Invalid ticket)` — e a suspeita documentada por eles
+  é a de contas **marcadas pelo histórico de chaves não legítimas**
+  (*"comprei a versão genuína mas a conta ficou marcada"*);
+- o desenvolvedor (semiwork) não publica correcção para este erro: o fio
+  afixado de 841 comentários trata de questões de **ligação** (Cloudflare e
+  a Rússia), não de autenticação;
+- esta máquina tem a sessão da Steam sob o kit de desbloqueio `SLSsteam`
+  (injectado no cliente com `LD_AUDIT`/`LD_PRELOAD`) — que é, pelas regras
+  do próprio projecto, intocável.
+
+**Conclusão honesta:** nada do lado do launcher resolve isto, e contornar
+a rejeição seria contornar a licença — não se faz. O que o launcher
+entrega está tudo provado (abre o jogo, mede a sessão, guarda os saves,
+convida amigos, mede o FPS). O online do R.E.P.O. precisa de uma sessão
+genuinemente licenciada, sem ferramentas de desbloqueio ligadas — e isso
+é uma escolha da máquina e da conta, não uma funcionalidade do hub.
+
